@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowDown, ArrowUpRight, Bike, CalendarDays, Check, ChevronLeft, Clock3, Footprints, Plus, RefreshCw, Save, X } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Activity, ArrowUpRight, Bike, CalendarDays, Footprints, Plus, RefreshCw, Save, X } from "lucide-react";
 import { api, type Workout, type WorkoutInput } from "./api";
 
 const today = new Date().toLocaleDateString("en-CA");
@@ -92,7 +92,7 @@ export default function App() {
     setForm(current => ({ ...current, [field]: value === "" ? null : Number(value) }));
   }
 
-  async function save(event: React.FormEvent) {
+  async function save(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
     setError("");
