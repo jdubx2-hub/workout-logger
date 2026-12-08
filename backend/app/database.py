@@ -1,0 +1,174 @@
+import json
+import os
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator
+
+DB_PATH = Path(os.getenv("WORKOUT_LOGGER_DB", Path(__file__).resolve().parents[1] / "workouts.db"))
+
+
+def _connect() -> sqlite3.Connection:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+
+@contextmanager
+def connection() -> Iterator[sqlite3.Connection]:
+    conn = _connect()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db() -> None:
+    with connection() as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS workouts (
+                id TEXT PRIMARY KEY,
+                activity_type TEXT NOT NULL,
+                started_at TEXT,
+                local_date TEXT NOT NULL,
+                timezone TEXT,
+                duration_seconds INTEGER,
+                distance_m REAL,
+                elevation_gain_m REAL,
+                source TEXT NOT NULL DEFAULT 'manual',
+                source_record_id TEXT,
+                pack_weight_lb REAL,
+                session_rpe INTEGER,
+                notes TEXT,
+                response TEXT,
+                response_body_area TEXT,
+                response_notes TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(source, source_record_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS daily_checkins (
+                local_date TEXT PRIMARY KEY,
+                readiness_score INTEGER,
+                context_flags TEXT NOT NULL DEFAULT '[]',
+                notes TEXT,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            """
+        )
+
+
+def row_to_workout(row: sqlite3.Row) -> dict[str, Any]:
+    item = dict(row)
+    return item
+
+
+def list_workouts(limit: int = 20, before: str | None = None, date_from: str | None = None, date_to: str | None = None) -> list[dict[str, Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if before:
+        clauses.append("local_date < ?")
+        params.append(before)
+    if date_from:
+        clauses.append("local_date >= ?")
+        params.append(date_from)
+    if date_to:
+        clauses.append("local_date <= ?")
+        params.append(date_to)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with connection() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM workouts {where} ORDER BY local_date DESC, COALESCE(started_at, '') DESC, created_at DESC LIMIT ?",
+            [*params, limit],
+        ).fetchall()
+    return [row_to_workout(row) for row in rows]
+
+
+def get_workout(workout_id: str) -> dict[str, Any] | None:
+    with connection() as conn:
+        row = conn.execute("SELECT * FROM workouts WHERE id = ?", (workout_id,)).fetchone()
+    return row_to_workout(row) if row else None
+
+
+def create_workout(data: dict[str, Any]) -> dict[str, Any]:
+    fields = [
+        "id", "activity_type", "started_at", "local_date", "timezone", "duration_seconds",
+        "distance_m", "elevation_gain_m", "source", "source_record_id", "pack_weight_lb",
+        "session_rpe", "notes",
+    ]
+    values = [data.get(field) for field in fields]
+    placeholders = ", ".join("?" for _ in fields)
+    with connection() as conn:
+        conn.execute(
+            f"INSERT INTO workouts ({', '.join(fields)}) VALUES ({placeholders})",
+            values,
+        )
+    result = get_workout(data["id"])
+    assert result is not None
+    return result
+
+
+def update_workout(workout_id: str, data: dict[str, Any]) -> dict[str, Any] | None:
+    allowed = ["activity_type", "started_at", "local_date", "timezone", "duration_seconds",
+               "distance_m", "elevation_gain_m", "pack_weight_lb", "session_rpe", "notes"]
+    updates = [(key, data[key]) for key in allowed if key in data]
+    if not updates:
+        return get_workout(workout_id)
+    assignments = ", ".join(f"{key} = ?" for key, _ in updates)
+    with connection() as conn:
+        cursor = conn.execute(
+            f"UPDATE workouts SET {assignments}, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            [value for _, value in updates] + [workout_id],
+        )
+        if cursor.rowcount == 0:
+            return None
+    return get_workout(workout_id)
+
+
+def save_response(workout_id: str, data: dict[str, Any]) -> dict[str, Any] | None:
+    with connection() as conn:
+        cursor = conn.execute(
+            """UPDATE workouts
+               SET response = ?, response_body_area = ?, response_notes = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE id = ?""",
+            (data.get("response"), data.get("body_area"), data.get("notes"), workout_id),
+        )
+        if cursor.rowcount == 0:
+            return None
+    return get_workout(workout_id)
+
+
+def get_checkin(local_date: str) -> dict[str, Any] | None:
+    with connection() as conn:
+        row = conn.execute("SELECT * FROM daily_checkins WHERE local_date = ?", (local_date,)).fetchone()
+    if not row:
+        return None
+    item = dict(row)
+    item["context_flags"] = json.loads(item["context_flags"])
+    return item
+
+
+def save_checkin(local_date: str, data: dict[str, Any]) -> dict[str, Any]:
+    flags = json.dumps(data.get("context_flags") or [])
+    with connection() as conn:
+        conn.execute(
+            """INSERT INTO daily_checkins (local_date, readiness_score, context_flags, notes)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(local_date) DO UPDATE SET
+                 readiness_score = excluded.readiness_score,
+                 context_flags = excluded.context_flags,
+                 notes = excluded.notes,
+                 updated_at = CURRENT_TIMESTAMP""",
+            (local_date, data.get("readiness_score"), flags, data.get("notes")),
+        )
+    result = get_checkin(local_date)
+    assert result is not None
+    return result
