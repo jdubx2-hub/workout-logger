@@ -2,34 +2,55 @@
 
 A lightweight, mobile-first personal training log. Workout Logger records what happened during training and makes that history available to other tools, including JMT Planner.
 
-## MVP
+## Current implementation
 
-- A compact inbox of the 20 most recent workouts, newest first.
-- Import workouts from external activity sources (initially Oura).
-- Manually create workouts when an activity was not imported.
-- Add optional workout details: pack weight, session RPE, and notes.
-- Record an optional daily readiness check-in separately from workouts.
-- Record an optional next-day response to a workout.
-- Keep source data and user-entered enrichment distinct and safe across re-imports.
+- Compact inbox showing the 20 most recent workouts.
+- Manual workout creation and editing.
+- Optional distance, elevation gain, duration, pack weight, RPE, and notes.
+- Daily check-in API and next-day physical-response API.
+- FastAPI + SQLite backend; React + TypeScript + Vite frontend.
 
-The priority is fast, consistent logging—not a complex dashboard.
+Oura synchronization, authentication, deployment, and assessment exports are intentionally deferred. The first milestone is a reliable, fast workout logging workflow.
 
-## Architecture
+## Run locally
 
-- Frontend: React, TypeScript, Vite.
-- Backend: Python, FastAPI.
-- Database: SQLite for the initial single-user deployment; keep persistence behind repository/service boundaries so the database can evolve.
-- Shape: a modular monolith, not microservices.
-- Deployment: local development first; small hosted deployment later.
+Requirements: Python 3.10+ and Node.js 20+.
 
-Oura is an integration source, not the application's domain model. JMT Planner should consume Workout Logger through its API and must not read its database directly.
+Terminal 1 — backend:
 
-## Privacy and data handling
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
 
-This repository is for application code and documentation only. Do not commit personal workout records, health data, Oura exports, credentials, OAuth tokens, .env files, or other secrets. Review the applicable Oura API terms before persisting or retaining data obtained through its API.
+Terminal 2 — frontend:
 
-## Project documents
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. API docs are at http://localhost:8000/docs.
+
+The SQLite database is created automatically at `backend/workouts.db`. Set `WORKOUT_LOGGER_DB` to use another location. Local database files are ignored by Git.
+
+## Tests
+
+```bash
+cd backend
+pytest
+```
+
+## Project docs
 
 - [Project overview](PROJECT_OVERVIEW.md)
 - [Data model](docs/DATA_MODEL.md)
 - [API contract](docs/API_CONTRACT.md)
+
+## Privacy
+
+This repository is for application code and documentation only. Never commit personal workout records, health data, Oura exports, credentials, OAuth tokens, or local database files. Review the applicable Oura API terms before persisting data obtained through its API.
