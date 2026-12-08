@@ -88,7 +88,9 @@ export default function App() {
     setCreating(false);
   }
 
-  function setNumber(field: keyof WorkoutInput, value: string) {
+  type NumericWorkoutField = "distance_m" | "elevation_gain_m" | "duration_seconds" | "pack_weight_lb" | "session_rpe";
+
+  function setNumber(field: NumericWorkoutField, value: string) {
     setForm(current => ({ ...current, [field]: value === "" ? null : Number(value) }));
   }
 
