@@ -10,15 +10,17 @@ def test_workout_create_edit_and_list(tmp_path, monkeypatch):
     with TestClient(app) as client:
         created = client.post(
             "/api/v1/workouts",
-            json={"activity_type": "Hike", "local_date": "2026-12-07", "distance_m": 12000, "pack_weight_lb": 18},
+            json={"activity_type": "Hike", "local_date": "2026-12-07", "distance_m": 12000, "max_elevation_m": 3291.84, "pack_weight_lb": 18},
         )
         assert created.status_code == 201
         workout_id = created.json()["id"]
         assert created.json()["source"] == "manual"
+        assert created.json()["max_elevation_m"] == 3291.84
 
-        updated = client.patch(f"/api/v1/workouts/{workout_id}", json={"session_rpe": 6, "notes": "Good day"})
+        updated = client.patch(f"/api/v1/workouts/{workout_id}", json={"session_rpe": 6, "max_elevation_m": 3500, "notes": "Good day"})
         assert updated.status_code == 200
         assert updated.json()["session_rpe"] == 6
+        assert updated.json()["max_elevation_m"] == 3500
 
         listed = client.get("/api/v1/workouts")
         assert listed.status_code == 200
