@@ -42,6 +42,7 @@ def init_db() -> None:
                 duration_seconds INTEGER,
                 distance_m REAL,
                 elevation_gain_m REAL,
+                max_elevation_m REAL,
                 source TEXT NOT NULL DEFAULT 'manual',
                 source_record_id TEXT,
                 pack_weight_lb REAL,
@@ -64,6 +65,10 @@ def init_db() -> None:
             );
             """
         )
+        # Add the field to existing local databases without losing workout history.
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(workouts)")}
+        if "max_elevation_m" not in columns:
+            conn.execute("ALTER TABLE workouts ADD COLUMN max_elevation_m REAL")
 
 
 def row_to_workout(row: sqlite3.Row) -> dict[str, Any]:
@@ -101,7 +106,7 @@ def get_workout(workout_id: str) -> dict[str, Any] | None:
 def create_workout(data: dict[str, Any]) -> dict[str, Any]:
     fields = [
         "id", "activity_type", "started_at", "local_date", "timezone", "duration_seconds",
-        "distance_m", "elevation_gain_m", "source", "source_record_id", "pack_weight_lb",
+        "distance_m", "elevation_gain_m", "max_elevation_m", "source", "source_record_id", "pack_weight_lb",
         "session_rpe", "notes",
     ]
     values = [data.get(field) for field in fields]
@@ -118,7 +123,7 @@ def create_workout(data: dict[str, Any]) -> dict[str, Any]:
 
 def update_workout(workout_id: str, data: dict[str, Any]) -> dict[str, Any] | None:
     allowed = ["activity_type", "started_at", "local_date", "timezone", "duration_seconds",
-               "distance_m", "elevation_gain_m", "pack_weight_lb", "session_rpe", "notes"]
+               "distance_m", "elevation_gain_m", "max_elevation_m", "pack_weight_lb", "session_rpe", "notes"]
     updates = [(key, data[key]) for key in allowed if key in data]
     if not updates:
         return get_workout(workout_id)
