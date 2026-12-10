@@ -15,7 +15,8 @@ Represents one completed activity.
 | timezone | string/null | IANA timezone when known |
 | duration_seconds | integer/null | Unknown is null, not zero |
 | distance_m | number/null | Unknown is null |
-| elevation_gain_m | number/null | Unknown is null |
+| elevation_gain_m | number/null | Total elevation gained |
+| max_elevation_m | number/null | Highest elevation reached during the workout |
 | source | string | e.g. manual, oura |
 | source_record_id | string/null | Stable external ID; unique with source when present |
 | created_at | datetime | Record creation timestamp |
