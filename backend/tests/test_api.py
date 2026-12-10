@@ -28,6 +28,30 @@ def test_workout_create_edit_and_list(tmp_path, monkeypatch):
         assert listed.json()["items"][0]["id"] == workout_id
 
 
+def test_workout_delete(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "delete.db")
+    database.init_db()
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/workouts",
+            json={"activity_type": "Hike", "local_date": "2026-12-08"},
+        )
+        assert created.status_code == 201
+        workout_id = created.json()["id"]
+
+        response = client.put(
+            f"/api/v1/workouts/{workout_id}/response",
+            json={"response": "worse", "body_area": "hip", "notes": "Sore"},
+        )
+        assert response.status_code == 200
+
+        deleted = client.delete(f"/api/v1/workouts/{workout_id}")
+        assert deleted.status_code == 204
+        assert client.get(f"/api/v1/workouts/{workout_id}").status_code == 404
+        assert client.get("/api/v1/workouts").json()["count"] == 0
+        assert client.delete(f"/api/v1/workouts/{workout_id}").status_code == 404
+
+
 def test_checkin_upsert(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "checkin.db")
     database.init_db()
