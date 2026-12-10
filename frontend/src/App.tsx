@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Activity, ArrowUpRight, Bike, CalendarDays, Footprints, Plus, RefreshCw, Save, X } from "lucide-react";
+import { Activity, Bike, CalendarDays, Footprints, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { api, type Workout, type WorkoutInput } from "./api";
 
 const today = new Date().toLocaleDateString("en-CA");
@@ -48,6 +48,7 @@ export default function App() {
   const [editing, setEditing] = useState<Workout | null>(null);
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [form, setForm] = useState<WorkoutInput>(emptyForm());
 
   async function refresh() {
@@ -116,6 +117,25 @@ export default function App() {
     }
   }
 
+  async function deleteWorkout(workout: Workout) {
+    const label = `${workout.activity_type} on ${prettyDate(workout.local_date)}`;
+    if (!window.confirm(`Delete ${label}? This cannot be undone.`)) return;
+    setDeletingId(workout.id);
+    setError("");
+    try {
+      await api.deleteWorkout(workout.id);
+      if (editing?.id === workout.id) {
+        setEditing(null);
+        setCreating(false);
+      }
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to delete workout");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   const isFormOpen = creating || editing !== null;
 
   return (
@@ -174,7 +194,7 @@ export default function App() {
           <div className="workout-list">
             <div className="list-header"><span>SESSION</span><span>DISTANCE</span><span>GAIN</span><span>MAX ELEV.</span><span>TIME</span><span>PACK</span><span>RPE</span><span /></div>
             {workouts.map(workout => (
-              <button className="workout-row" key={workout.id} onClick={() => startEdit(workout)}>
+              <div className="workout-row" key={workout.id} role="button" tabIndex={0} onClick={() => startEdit(workout)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); startEdit(workout); } }}>
                 <span className="session-cell"><span className="activity-icon">{activityIcon(workout.activity_type)}</span><span className="session-info"><strong>{workout.activity_type}</strong><small>{prettyDate(workout.local_date)} <i className={workout.source === "oura" ? "source-tag" : "source-manual"}>{workout.source === "oura" ? "OURA" : "MANUAL"}</i></small></span></span>
                 <span className="data-cell">{formatDistance(workout.distance_m)}</span>
                 <span className="data-cell">{formatGain(workout.elevation_gain_m)}</span>
@@ -182,8 +202,8 @@ export default function App() {
                 <span className="data-cell muted-cell">{formatDuration(workout.duration_seconds)}</span>
                 <span className="data-cell">{workout.pack_weight_lb == null ? "—" : `${workout.pack_weight_lb} lb`}</span>
                 <span className="data-cell">{workout.session_rpe == null ? "—" : <span className="rpe-value">{workout.session_rpe}</span>}</span>
-                <span className="row-arrow"><ArrowUpRight size={16} /></span>
-              </button>
+                <button className="delete-button" type="button" aria-label={`Delete ${workout.activity_type} on ${prettyDate(workout.local_date)}`} title="Delete workout" disabled={deletingId === workout.id} onClick={event => { event.stopPropagation(); void deleteWorkout(workout); }}><Trash2 size={16} /></button>
+              </div>
             ))}
           </div>
         )}
