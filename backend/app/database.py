@@ -138,6 +138,13 @@ def update_workout(workout_id: str, data: dict[str, Any]) -> dict[str, Any] | No
     return get_workout(workout_id)
 
 
+def delete_workout(workout_id: str) -> bool:
+    """Delete a workout and its attached response fields in one record."""
+    with connection() as conn:
+        cursor = conn.execute("DELETE FROM workouts WHERE id = ?", (workout_id,))
+        return cursor.rowcount > 0
+
+
 def save_response(workout_id: str, data: dict[str, Any]) -> dict[str, Any] | None:
     with connection() as conn:
         cursor = conn.execute(
