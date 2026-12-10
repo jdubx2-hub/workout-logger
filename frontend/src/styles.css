@@ -48,7 +48,7 @@ h1 { margin: 8px 0 5px; font: 800 34px Manrope, sans-serif; letter-spacing: -1.5
 .workout-list { overflow: hidden; border: 1px solid #e5e7df; border-radius: 12px; background: #fff; }
 .list-header, .workout-row { display: grid; grid-template-columns: minmax(205px, 2.1fr) repeat(6, minmax(75px, .8fr)) 25px; align-items: center; column-gap: 12px; }
 .list-header { padding: 12px 17px; color: #9ba095; background: #fafbf8; border-bottom: 1px solid #eceee7; font: 500 9px 'DM Mono', monospace; letter-spacing: .7px; }
-.workout-row { width: 100%; padding: 13px 17px; border: 0; border-bottom: 1px solid #f0f1ec; background: #fff; color: var(--ink); text-align: left; }
+.workout-row { width: 100%; cursor: pointer; padding: 13px 17px; border: 0; border-bottom: 1px solid #f0f1ec; background: #fff; color: var(--ink); text-align: left; }
 .workout-row:last-child { border-bottom: 0; }
 .workout-row:hover { background: #fafbf8; }
 .workout-row:focus-visible { outline: 2px solid #8fa38e; outline-offset: -2px; }
