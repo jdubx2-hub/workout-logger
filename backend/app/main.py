@@ -1,7 +1,7 @@
 from datetime import date
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import database
@@ -71,6 +71,13 @@ def patch_workout(workout_id: str, payload: WorkoutUpdate) -> dict:
     if not item:
         raise HTTPException(status_code=404, detail="Workout not found")
     return item
+
+
+@app.delete("/api/v1/workouts/{workout_id}", status_code=204)
+def delete_workout(workout_id: str) -> Response:
+    if not database.delete_workout(workout_id):
+        raise HTTPException(status_code=404, detail="Workout not found")
+    return Response(status_code=204)
 
 
 @app.put("/api/v1/workouts/{workout_id}/response")
