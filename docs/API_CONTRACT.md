@@ -13,7 +13,7 @@ Query parameters:
 - before: optional cursor or timestamp for pagination.
 - from, to: optional local-date filters (inclusive).
 
-Each list item should include enough information for a compact inbox: id, local date, activity type, distance, elevation gain, pack weight, and RPE.
+Each list item should include enough information for a compact inbox: id, local date, activity type, distance, elevation gain, maximum elevation, pack weight, and RPE.
 
 ### GET /api/v1/workouts/{workout_id}
 
@@ -58,7 +58,7 @@ Future endpoint. Produces a bounded, portable assessment package containing work
 - JSON request and response bodies.
 - ISO 8601 timestamps with offsets where applicable.
 - Explicit local calendar dates (YYYY-MM-DD) for date-based workflows.
-- Metric units in stored/API source fields (distance_m, elevation_gain_m); user-facing units can be converted by the client.
+- Metric units in stored/API source fields (distance_m, elevation_gain_m, max_elevation_m); user-facing units can be converted by the client.
 - Unknown values are null, not zero.
 - Use stable internal workout IDs; expose source and source record ID for traceability without coupling consumers to provider payloads.
 - Return clear validation errors and standard HTTP status codes.
