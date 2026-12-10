@@ -46,7 +46,7 @@ h1 { margin: 8px 0 5px; font: 800 34px Manrope, sans-serif; letter-spacing: -1.5
 .section-caption { color: #90958b; font-size: 11px; }
 .count-pill { min-width: 27px; padding: 4px 8px; border-radius: 20px; background: #e9ece5; color: #667262; text-align: center; font: 500 11px 'DM Mono', monospace; }
 .workout-list { overflow: hidden; border: 1px solid #e5e7df; border-radius: 12px; background: #fff; }
-.list-header, .workout-row { display: grid; grid-template-columns: minmax(205px, 2.1fr) repeat(5, minmax(75px, .8fr)) 25px; align-items: center; column-gap: 12px; }
+.list-header, .workout-row { display: grid; grid-template-columns: minmax(205px, 2.1fr) repeat(6, minmax(75px, .8fr)) 25px; align-items: center; column-gap: 12px; }
 .list-header { padding: 12px 17px; color: #9ba095; background: #fafbf8; border-bottom: 1px solid #eceee7; font: 500 9px 'DM Mono', monospace; letter-spacing: .7px; }
 .workout-row { width: 100%; padding: 13px 17px; border: 0; border-bottom: 1px solid #f0f1ec; background: #fff; color: var(--ink); text-align: left; }
 .workout-row:last-child { border-bottom: 0; }
@@ -95,11 +95,12 @@ footer { display: flex; justify-content: space-between; margin-top: 55px; paddin
   .workout-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 12px; margin-bottom: 8px; padding: 12px; border: 1px solid #e6e8e0; border-radius: 10px; }
   .session-cell { grid-column: 1; grid-row: 1; }
   .workout-row > .data-cell:nth-child(2) { grid-column: 2; grid-row: 1; font-weight: 600; }
-  .workout-row > .data-cell:nth-child(3), .workout-row > .data-cell:nth-child(4), .workout-row > .data-cell:nth-child(5), .workout-row > .data-cell:nth-child(6) { grid-row: 2; color: #7d867a; font-size: 10px; }
+  .workout-row > .data-cell:nth-child(3), .workout-row > .data-cell:nth-child(4), .workout-row > .data-cell:nth-child(5), .workout-row > .data-cell:nth-child(6), .workout-row > .data-cell:nth-child(7) { grid-row: 2; color: #7d867a; font-size: 10px; }
   .workout-row > .data-cell:nth-child(3)::before { content: "↑ "; }
-  .workout-row > .data-cell:nth-child(4)::before { content: "◷ "; }
-  .workout-row > .data-cell:nth-child(5)::before { content: "Pack "; }
-  .workout-row > .data-cell:nth-child(6)::before { content: "RPE "; }
+  .workout-row > .data-cell:nth-child(4)::before { content: "Max "; }
+  .workout-row > .data-cell:nth-child(5)::before { content: "◷ "; }
+  .workout-row > .data-cell:nth-child(6)::before { content: "Pack "; }
+  .workout-row > .data-cell:nth-child(7)::before { content: "RPE "; }
   .row-arrow { grid-column: 3; grid-row: 1; }
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wide-field { grid-column: span 2; }
