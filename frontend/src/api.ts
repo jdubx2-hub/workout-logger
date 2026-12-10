@@ -41,6 +41,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const detail = await response.json().catch(() => null);
     throw new Error(detail?.detail ?? `Request failed (${response.status})`);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
@@ -50,4 +51,5 @@ export const api = {
     request<Workout>("/workouts", { method: "POST", body: JSON.stringify(input) }),
   updateWorkout: (id: string, input: Partial<WorkoutInput>) =>
     request<Workout>(`/workouts/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
+  deleteWorkout: (id: string) => request<void>(`/workouts/${id}`, { method: "DELETE" }),
 };
