@@ -7,6 +7,7 @@ export type Workout = {
   duration_seconds: number | null;
   distance_m: number | null;
   elevation_gain_m: number | null;
+  max_elevation_m: number | null;
   source: string;
   source_record_id: string | null;
   pack_weight_lb: number | null;
@@ -22,6 +23,7 @@ export type WorkoutInput = {
   local_date: string;
   distance_m?: number | null;
   elevation_gain_m?: number | null;
+  max_elevation_m?: number | null;
   duration_seconds?: number | null;
   pack_weight_lb?: number | null;
   session_rpe?: number | null;
