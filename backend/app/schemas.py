@@ -11,6 +11,7 @@ class WorkoutCreate(BaseModel):
     duration_seconds: int | None = Field(default=None, ge=0)
     distance_m: float | None = Field(default=None, ge=0)
     elevation_gain_m: float | None = Field(default=None, ge=0)
+    max_elevation_m: float | None = Field(default=None, ge=0)
     pack_weight_lb: float | None = Field(default=None, ge=0)
     session_rpe: int | None = Field(default=None, ge=1, le=10)
     notes: str | None = None
@@ -24,6 +25,7 @@ class WorkoutUpdate(BaseModel):
     duration_seconds: int | None = Field(default=None, ge=0)
     distance_m: float | None = Field(default=None, ge=0)
     elevation_gain_m: float | None = Field(default=None, ge=0)
+    max_elevation_m: float | None = Field(default=None, ge=0)
     pack_weight_lb: float | None = Field(default=None, ge=0)
     session_rpe: int | None = Field(default=None, ge=1, le=10)
     notes: str | None = None
