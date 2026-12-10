@@ -51,6 +51,10 @@ h1 { margin: 8px 0 5px; font: 800 34px Manrope, sans-serif; letter-spacing: -1.5
 .workout-row { width: 100%; padding: 13px 17px; border: 0; border-bottom: 1px solid #f0f1ec; background: #fff; color: var(--ink); text-align: left; }
 .workout-row:last-child { border-bottom: 0; }
 .workout-row:hover { background: #fafbf8; }
+.workout-row:focus-visible { outline: 2px solid #8fa38e; outline-offset: -2px; }
+.delete-button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 7px; color: #9a7169; background: transparent; }
+.delete-button:hover:not(:disabled) { border-color: #f0d9d4; color: #a34e40; background: #fff5f2; }
+.delete-button:disabled { opacity: .45; cursor: wait; }
 .session-cell { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .activity-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; background: #edf1eb; color: #58715b; }
 .session-info { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
@@ -101,7 +105,7 @@ footer { display: flex; justify-content: space-between; margin-top: 55px; paddin
   .workout-row > .data-cell:nth-child(5)::before { content: "◷ "; }
   .workout-row > .data-cell:nth-child(6)::before { content: "Pack "; }
   .workout-row > .data-cell:nth-child(7)::before { content: "RPE "; }
-  .row-arrow { grid-column: 3; grid-row: 1; }
+  .delete-button { grid-column: 3; grid-row: 1; }
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wide-field { grid-column: span 2; }
 }
