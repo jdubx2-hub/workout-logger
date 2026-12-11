@@ -120,3 +120,44 @@ def test_oura_import_is_idempotent_and_preserves_user_enrichment(tmp_path, monke
         assert refreshed["session_rpe"] == 7
         assert refreshed["notes"] == "Long hike"
         assert client.get("/api/v1/workouts").json()["count"] == 1
+
+
+def test_workout_pagination_filters_and_whole_history_summary(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "summary.db")
+    database.init_db()
+    with TestClient(app) as client:
+        records = [
+            {"activity_type": "Hike", "local_date": "2026-12-01", "distance_m": 10000, "pack_weight_lb": 20},
+            {"activity_type": "Walking", "local_date": "2026-12-02", "distance_m": 3000, "pack_weight_lb": 10, "session_rpe": 3, "elevation_gain_m": 20, "max_elevation_m": 50},
+            {"activity_type": "Cycling", "local_date": "2026-12-03", "distance_m": 20000},
+        ]
+        for record in records:
+            assert client.post("/api/v1/workouts", json=record).status_code == 201
+
+        page = client.get("/api/v1/workouts?limit=2&offset=0")
+        assert page.status_code == 200
+        assert page.json()["total_count"] == 3
+        assert page.json()["count"] == 2
+        assert page.json()["items"][0]["activity_type"] == "Cycling"
+
+        second_page = client.get("/api/v1/workouts?limit=2&offset=2")
+        assert second_page.json()["total_count"] == 3
+        assert second_page.json()["count"] == 1
+
+        hikes = client.get("/api/v1/workouts?activity_type=Hike")
+        assert hikes.json()["total_count"] == 1
+
+        needs_details = client.get("/api/v1/workouts?needs_enrichment=true")
+        assert needs_details.json()["total_count"] == 1
+        assert needs_details.json()["items"][0]["activity_type"] == "Hike"
+
+        summary = client.get("/api/v1/training-summary").json()
+        assert summary["total_workouts"] == 3
+        assert summary["first_date"] == "2026-12-01"
+        assert summary["last_date"] == "2026-12-03"
+        assert summary["distance_m"] == 33000
+        assert summary["hike_walk"]["total"] == 2
+        assert summary["hike_walk"]["needs_enrichment"] == 1
+        assert {row["activity_type"]: row["count"] for row in summary["activities"]} == {
+            "Cycling": 1, "Walking": 1, "Hike": 1
+        }
