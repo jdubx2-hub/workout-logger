@@ -165,3 +165,23 @@ footer { display: flex; justify-content: space-between; margin-top: 55px; paddin
   .form-footer { align-items: stretch; flex-direction: column; }
   .form-footer .primary-button { width: 100%; }
 }
+
+
+/* Inline session editing */
+.workout-entry { border-bottom: 1px solid #f0f1ec; }
+.workout-entry:last-child { border-bottom: 0; }
+.workout-entry .workout-row { border-bottom: 0; }
+.workout-row.active { background: #f8faf6; }
+.inline-editor-card { margin: 0; padding: 17px 20px 18px 56px; border-top: 1px solid #edf0e9; background: #fbfcf9; }
+.inline-editor-card .editor-heading { margin-bottom: 14px; }
+.inline-editor-card .editor-heading h2 { font-size: 15px; }
+.inline-editor-card .form-grid { gap: 11px; }
+.inline-editor-card .form-grid input,
+.inline-editor-card .form-grid select,
+.inline-editor-card .form-grid textarea { background: #fff; }
+.editor-actions { display: flex; align-items: center; gap: 8px; }
+.editor-actions .primary-button { padding: 9px 13px; }
+.editor-actions .secondary-button { padding: 9px 12px; }
+@media (max-width: 760px) {
+  .inline-editor-card { padding: 15px 12px 16px; }
+}
