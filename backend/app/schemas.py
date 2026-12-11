@@ -48,3 +48,17 @@ class CheckinUpsert(BaseModel):
         if len(value) > 20 or any(len(flag) > 60 for flag in value):
             raise ValueError("Context flags must be short (max 20 flags, 60 chars each)")
         return value
+
+
+class OuraWorkoutImport(BaseModel):
+    source_record_id: str = Field(min_length=1, max_length=100)
+    activity_type: str = Field(min_length=1, max_length=60)
+    local_date: date
+    started_at: str | None = None
+    timezone: str | None = None
+    duration_seconds: int | None = Field(default=None, ge=0)
+    distance_m: float | None = Field(default=None, ge=0)
+
+
+class OuraWorkoutImportBatch(BaseModel):
+    items: list[OuraWorkoutImport] = Field(min_length=1, max_length=500)
