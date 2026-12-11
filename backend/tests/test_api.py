@@ -63,3 +63,60 @@ def test_checkin_upsert(tmp_path, monkeypatch):
         assert response.status_code == 200
         assert response.json()["readiness_score"] == 4
         assert response.json()["context_flags"] == ["long_drive"]
+
+
+def test_oura_import_is_idempotent_and_preserves_user_enrichment(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "oura-import.db")
+    database.init_db()
+    payload = {
+        "items": [
+            {
+                "source_record_id": "oura-workout-123",
+                "activity_type": "Walking",
+                "local_date": "2026-12-08",
+                "started_at": "2026-12-08T08:00:00-08:00",
+                "timezone": "America/Los_Angeles",
+                "duration_seconds": 3600,
+                "distance_m": 5200,
+            }
+        ]
+    }
+    with TestClient(app) as client:
+        first = client.post("/api/v1/import/oura/workouts", json=payload)
+        assert first.status_code == 200
+        assert first.json() == {"created": 1, "updated": 0, "processed": 1}
+
+        workout = client.get("/api/v1/workouts").json()["items"][0]
+        workout_id = workout["id"]
+        assert workout["source"] == "oura"
+        assert workout["source_record_id"] == "oura-workout-123"
+        assert workout["distance_m"] == 5200
+
+        enrichment = client.patch(
+            f"/api/v1/workouts/{workout_id}",
+            json={"pack_weight_lb": 22, "session_rpe": 7, "notes": "Long hike"},
+        )
+        assert enrichment.status_code == 200
+
+        updated_payload = {
+            "items": [
+                {
+                    **payload["items"][0],
+                    "activity_type": "Hiking",
+                    "duration_seconds": 3700,
+                    "distance_m": None,
+                }
+            ]
+        }
+        second = client.post("/api/v1/import/oura/workouts", json=updated_payload)
+        assert second.status_code == 200
+        assert second.json() == {"created": 0, "updated": 1, "processed": 1}
+
+        refreshed = client.get(f"/api/v1/workouts/{workout_id}").json()
+        assert refreshed["activity_type"] == "Hiking"
+        assert refreshed["duration_seconds"] == 3700
+        assert refreshed["distance_m"] == 5200  # Missing source value does not erase known data.
+        assert refreshed["pack_weight_lb"] == 22
+        assert refreshed["session_rpe"] == 7
+        assert refreshed["notes"] == "Long hike"
+        assert client.get("/api/v1/workouts").json()["count"] == 1
