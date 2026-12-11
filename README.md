@@ -10,7 +10,7 @@ A lightweight, mobile-first personal training log. Workout Logger records what h
 - Daily check-in API and next-day physical-response API.
 - FastAPI + SQLite backend; React + TypeScript + Vite frontend.
 
-Oura synchronization, authentication, deployment, and assessment exports are intentionally deferred. The first milestone is a reliable, fast workout logging workflow.
+Oura import is implemented for local use. Public deployment still requires authentication, and assessment exports remain deferred.
 
 ## Run locally
 
