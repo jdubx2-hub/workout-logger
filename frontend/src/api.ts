@@ -18,6 +18,24 @@ export type Workout = {
   response_notes: string | null;
 };
 
+export type TrainingSummary = {
+  total_workouts: number;
+  first_date: string | null;
+  last_date: string | null;
+  distance_m: number;
+  elevation_gain_m: number;
+  activities: { activity_type: string; count: number }[];
+  hike_walk: {
+    total: number;
+    needs_enrichment: number;
+    missing_pack: number;
+    missing_rpe: number;
+    missing_gain: number;
+    missing_max_elevation: number;
+  };
+  sources: Record<string, number>;
+};
+
 export type WorkoutInput = {
   activity_type: string;
   local_date: string;
@@ -46,7 +64,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  listWorkouts: () => request<{ items: Workout[]; count: number }>("/workouts?limit=20"),
+  listWorkouts: (params: { limit: number; offset: number; from?: string; to?: string; activity_type?: string; needs_enrichment?: boolean }) => {
+    const query = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) });
+    if (params.from) query.set("from", params.from);
+    if (params.to) query.set("to", params.to);
+    if (params.activity_type) query.set("activity_type", params.activity_type);
+    if (params.needs_enrichment) query.set("needs_enrichment", "true");
+    return request<{ items: Workout[]; count: number; total_count: number; limit: number; offset: number }>(`/workouts?${query.toString()}`);
+  },
+  trainingSummary: () => request<TrainingSummary>("/training-summary"),
   createWorkout: (input: WorkoutInput) =>
     request<Workout>("/workouts", { method: "POST", body: JSON.stringify(input) }),
   updateWorkout: (id: string, input: Partial<WorkoutInput>) =>
