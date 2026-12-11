@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Activity, Bike, CalendarDays, Footprints, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { api, type Workout, type WorkoutInput, type TrainingSummary } from "./api";
 
@@ -237,7 +237,7 @@ export default function App() {
         </div>
         {error && <div className="error-banner">{error}<span>Is the API running on localhost:8000?</span></div>}
         {loading ? <div className="empty-state">Loading workouts…</div> : workouts.length === 0 ? (
-          <div className="empty-state"><div className="empty-icon"><CalendarDays size={22} /></div><h3>No workouts yet</h3><p>Log your first session to start building your training history.</p><button className="secondary-button" onClick={startCreate}><Plus size={16} /> Add first workout</button></div>
+          <div className="empty-state"><div className="empty-icon"><CalendarDays size={22} /></div><h3>{summary?.total_workouts ? "No matching workouts" : "No workouts yet"}</h3><p>{summary?.total_workouts ? "Try adjusting or clearing your filters." : "Log your first session to start building your training history."}</p>{summary?.total_workouts ? <button className="secondary-button" onClick={() => { setDateFrom(""); setDateTo(""); setActivityType(""); setNeedsEnrichment(false); }}>Clear filters</button> : <button className="secondary-button" onClick={startCreate}><Plus size={16} /> Add first workout</button>}</div>
         ) : (
           <div className="workout-list">
             <div className="list-header"><span>SESSION</span><span>DISTANCE</span><span>GAIN</span><span>MAX ELEV.</span><span>TIME</span><span>PACK</span><span>RPE</span><span /></div>
