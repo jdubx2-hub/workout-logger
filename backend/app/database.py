@@ -76,25 +76,104 @@ def row_to_workout(row: sqlite3.Row) -> dict[str, Any]:
     return item
 
 
-def list_workouts(limit: int = 20, before: str | None = None, date_from: str | None = None, date_to: str | None = None) -> list[dict[str, Any]]:
+def _workout_filters(
+    date_from: str | None = None,
+    date_to: str | None = None,
+    activity_type: str | None = None,
+    needs_enrichment: bool = False,
+) -> tuple[str, list[Any]]:
     clauses: list[str] = []
     params: list[Any] = []
-    if before:
-        clauses.append("local_date < ?")
-        params.append(before)
     if date_from:
         clauses.append("local_date >= ?")
         params.append(date_from)
     if date_to:
         clauses.append("local_date <= ?")
         params.append(date_to)
+    if activity_type:
+        clauses.append("LOWER(activity_type) = LOWER(?)")
+        params.append(activity_type)
+    if needs_enrichment:
+        clauses.append(
+            "(LOWER(activity_type) LIKE '%hike%' OR LOWER(activity_type) LIKE '%walk%')"
+        )
+        clauses.append(
+            "(pack_weight_lb IS NULL OR session_rpe IS NULL "
+            "OR elevation_gain_m IS NULL OR max_elevation_m IS NULL)"
+        )
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    return where, params
+
+
+def list_workouts(
+    limit: int = 25,
+    offset: int = 0,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    activity_type: str | None = None,
+    needs_enrichment: bool = False,
+) -> tuple[list[dict[str, Any]], int]:
+    where, params = _workout_filters(date_from, date_to, activity_type, needs_enrichment)
     with connection() as conn:
+        total = conn.execute(
+            f"SELECT COUNT(*) AS count FROM workouts {where}", params
+        ).fetchone()["count"]
         rows = conn.execute(
-            f"SELECT * FROM workouts {where} ORDER BY local_date DESC, COALESCE(started_at, '') DESC, created_at DESC LIMIT ?",
-            [*params, limit],
+            f"""SELECT * FROM workouts {where}
+                ORDER BY local_date DESC, COALESCE(started_at, '') DESC, created_at DESC
+                LIMIT ? OFFSET ?""",
+            [*params, limit, offset],
         ).fetchall()
-    return [row_to_workout(row) for row in rows]
+    return [row_to_workout(row) for row in rows], total
+
+
+def training_summary() -> dict[str, Any]:
+    with connection() as conn:
+        overall = conn.execute(
+            """SELECT COUNT(*) AS total,
+                      MIN(local_date) AS first_date,
+                      MAX(local_date) AS last_date,
+                      COALESCE(SUM(distance_m), 0) AS distance_m,
+                      COALESCE(SUM(elevation_gain_m), 0) AS elevation_gain_m
+               FROM workouts"""
+        ).fetchone()
+        activities = conn.execute(
+            """SELECT activity_type, COUNT(*) AS count
+               FROM workouts GROUP BY activity_type
+               ORDER BY count DESC, activity_type COLLATE NOCASE"""
+        ).fetchall()
+        hike_walk = conn.execute(
+            """SELECT COUNT(*) AS total,
+                      SUM(CASE WHEN pack_weight_lb IS NULL THEN 1 ELSE 0 END) AS missing_pack,
+                      SUM(CASE WHEN session_rpe IS NULL THEN 1 ELSE 0 END) AS missing_rpe,
+                      SUM(CASE WHEN elevation_gain_m IS NULL THEN 1 ELSE 0 END) AS missing_gain,
+                      SUM(CASE WHEN max_elevation_m IS NULL THEN 1 ELSE 0 END) AS missing_max_elevation,
+                      SUM(CASE WHEN pack_weight_lb IS NULL OR session_rpe IS NULL
+                                    OR elevation_gain_m IS NULL OR max_elevation_m IS NULL
+                               THEN 1 ELSE 0 END) AS needs_enrichment
+               FROM workouts
+               WHERE LOWER(activity_type) LIKE '%hike%' OR LOWER(activity_type) LIKE '%walk%'"""
+        ).fetchone()
+        source_counts = conn.execute(
+            "SELECT source, COUNT(*) AS count FROM workouts GROUP BY source"
+        ).fetchall()
+    return {
+        "total_workouts": overall["total"],
+        "first_date": overall["first_date"],
+        "last_date": overall["last_date"],
+        "distance_m": overall["distance_m"],
+        "elevation_gain_m": overall["elevation_gain_m"],
+        "activities": [dict(row) for row in activities],
+        "hike_walk": {
+            "total": hike_walk["total"] or 0,
+            "needs_enrichment": hike_walk["needs_enrichment"] or 0,
+            "missing_pack": hike_walk["missing_pack"] or 0,
+            "missing_rpe": hike_walk["missing_rpe"] or 0,
+            "missing_gain": hike_walk["missing_gain"] or 0,
+            "missing_max_elevation": hike_walk["missing_max_elevation"] or 0,
+        },
+        "sources": {row["source"]: row["count"] for row in source_counts},
+    }
 
 
 def get_workout(workout_id: str) -> dict[str, Any] | None:
