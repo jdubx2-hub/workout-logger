@@ -9,6 +9,7 @@ A lightweight, mobile-first personal training log. Workout Logger records what h
 - Optional distance, elevation gain, duration, pack weight, RPE, and notes.
 - Daily check-in API and next-day physical-response API.
 - FastAPI + SQLite backend; React + TypeScript + Vite frontend.
+- Whole-history training summary, activity breakdown, date/activity filters, missing-enrichment filter, and compact paginated workout history.
 
 Oura import is implemented for local use. Public deployment still requires authentication, and assessment exports remain deferred.
 
