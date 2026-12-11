@@ -6,14 +6,20 @@ The API is the integration boundary for the frontend and downstream applications
 
 ### GET /api/v1/workouts
 
-Returns a paginated, recent-first list.
+Returns a paginated, recent-first list with a total count for the active filters.
 
 Query parameters:
-- limit: integer, default 20, bounded to a sensible maximum.
-- before: optional cursor or timestamp for pagination.
-- from, to: optional local-date filters (inclusive).
+- limit: integer, default 25, bounded to a sensible maximum.
+- offset: zero-based row offset for page navigation.
+- from, to: optional inclusive local-date filters.
+- activity_type: optional exact activity type.
+- needs_enrichment: when true, returns hikes/walks missing pack weight, RPE, elevation gain, or maximum elevation.
 
-Each list item should include enough information for a compact inbox: id, local date, activity type, distance, elevation gain, maximum elevation, pack weight, and RPE.
+The response includes items, count on this page, total_count matching the filters, limit, and offset. Pagination never limits whole-history metrics.
+
+### GET /api/v1/training-summary
+
+Returns whole-history metrics independent of list pagination and filters: total workouts, first/last dates, summed distance and elevation gain, activity-type counts, source counts, and enrichment completeness for hikes/walks. A hike/walk is flagged as needing enrichment if pack weight, RPE, elevation gain, or maximum elevation is missing.
 
 ### GET /api/v1/workouts/{workout_id}
 
