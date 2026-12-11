@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Activity, Bike, CalendarDays, Footprints, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
-import { api, type Workout, type WorkoutInput } from "./api";
+import { api, type Workout, type WorkoutInput, type TrainingSummary } from "./api";
 
 const today = new Date().toLocaleDateString("en-CA");
 
@@ -43,6 +43,14 @@ const emptyForm = (): WorkoutInput => ({
 
 export default function App() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
+  const [summary, setSummary] = useState<TrainingSummary | null>(null);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [activityType, setActivityType] = useState("");
+  const [needsEnrichment, setNeedsEnrichment] = useState(false);
+  const pageSize = 25;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Workout | null>(null);
@@ -55,8 +63,20 @@ export default function App() {
     setLoading(true);
     setError("");
     try {
-      const result = await api.listWorkouts();
+      const [result, wholeHistory] = await Promise.all([
+        api.listWorkouts({
+          limit: pageSize,
+          offset: page * pageSize,
+          from: dateFrom || undefined,
+          to: dateTo || undefined,
+          activity_type: activityType || undefined,
+          needs_enrichment: needsEnrichment,
+        }),
+        api.trainingSummary(),
+      ]);
       setWorkouts(result.items);
+      setTotalCount(result.total_count);
+      setSummary(wholeHistory);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load workouts");
     } finally {
@@ -64,13 +84,14 @@ export default function App() {
     }
   }
 
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => { void refresh(); }, [page, dateFrom, dateTo, activityType, needsEnrichment]);
 
-  const totals = useMemo(() => ({
-    count: workouts.length,
-    miles: workouts.reduce((sum, item) => sum + (item.distance_m ?? 0), 0) / 1609.344,
-    gain: workouts.reduce((sum, item) => sum + (item.elevation_gain_m ?? 0), 0) * 3.28084,
-  }), [workouts]);
+  const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
+  const firstVisible = totalCount === 0 ? 0 : page * pageSize + 1;
+  const lastVisible = Math.min((page + 1) * pageSize, totalCount);
+  const dateRange = summary?.first_date && summary?.last_date
+    ? `${prettyDate(summary.first_date)} – ${prettyDate(summary.last_date)}`
+    : "No history yet";
 
   function startCreate() {
     setForm(emptyForm());
@@ -154,13 +175,33 @@ export default function App() {
         <button className="primary-button" onClick={startCreate}><Plus size={17} /> Log workout</button>
       </section>
 
-      <section className="summary-strip" aria-label="Recent workout summary">
-        <div className="summary-item"><span className="summary-value">{totals.count}</span><span className="summary-label">Recent sessions</span></div>
+      <section className="summary-strip" aria-label="Whole workout history summary">
+        <div className="summary-item"><span className="summary-value">{summary?.total_workouts ?? "—"}</span><span className="summary-label">Total workouts</span></div>
         <div className="summary-divider" />
-        <div className="summary-item"><span className="summary-value">{totals.miles.toFixed(1)} <small>mi</small></span><span className="summary-label">Distance shown</span></div>
+        <div className="summary-item"><span className="summary-value summary-date">{dateRange}</span><span className="summary-label">Full date range</span></div>
         <div className="summary-divider" />
-        <div className="summary-item"><span className="summary-value">{Math.round(totals.gain).toLocaleString()} <small>ft</small></span><span className="summary-label">Elevation shown</span></div>
+        <div className="summary-item"><span className="summary-value">{summary ? (summary.distance_m / 1609.344).toFixed(1) : "—"} <small>mi</small></span><span className="summary-label">Total distance</span></div>
+        <div className="summary-divider" />
+        <div className="summary-item"><span className="summary-value">{summary ? Math.round(summary.elevation_gain_m * 3.28084).toLocaleString() : "—"} <small>ft</small></span><span className="summary-label">Elevation gain logged</span></div>
       </section>
+      {summary && (
+        <section className="history-insights">
+          <div className="insight-panel">
+            <div className="insight-title">ACTIVITY MIX <span>{summary.activities.length} types</span></div>
+            <div className="activity-breakdown">
+              {summary.activities.map(item => (
+                <button key={item.activity_type} className={activityType === item.activity_type ? "activity-chip selected" : "activity-chip"} onClick={() => { setActivityType(current => current === item.activity_type ? "" : item.activity_type); setPage(0); }}>
+                  <strong>{item.count}</strong> {item.activity_type}
+                </button>
+              ))}
+            </div>
+          </div>
+          <button className={needsEnrichment ? "attention-panel selected" : "attention-panel"} onClick={() => { setNeedsEnrichment(value => !value); setPage(0); }}>
+            <span><strong>{summary.hike_walk.needs_enrichment}</strong><small> of {summary.hike_walk.total} hikes & walks need details</small></span>
+            <span className="attention-action">{needsEnrichment ? "Clear filter" : "Review"}</span>
+          </button>
+        </section>
+      )}
 
       {isFormOpen && (
         <section className="editor-card">
@@ -186,7 +227,14 @@ export default function App() {
       )}
 
       <section className="inbox-section">
-        <div className="section-heading"><div><h2>Recent activity</h2><span className="section-caption">Latest 20 sessions</span></div><span className="count-pill">{workouts.length}</span></div>
+        <div className="section-heading"><div><h2>Workout history</h2><span className="section-caption">Browse your complete history · {summary?.total_workouts ?? "—"} total records</span></div><span className="count-pill">{totalCount} matches</span></div>
+        <div className="filter-bar">
+          <label>From<input type="date" value={dateFrom} max={dateTo || undefined} onChange={event => { setDateFrom(event.target.value); setPage(0); }} /></label>
+          <label>To<input type="date" value={dateTo} min={dateFrom || undefined} onChange={event => { setDateTo(event.target.value); setPage(0); }} /></label>
+          <label>Activity<select value={activityType} onChange={event => { setActivityType(event.target.value); setPage(0); }}><option value="">All activities</option>{(summary?.activities ?? []).map(item => <option key={item.activity_type} value={item.activity_type}>{item.activity_type} ({item.count})</option>)}</select></label>
+          <label className="attention-filter"><input type="checkbox" checked={needsEnrichment} onChange={event => { setNeedsEnrichment(event.target.checked); setPage(0); }} /> Needs details</label>
+          <button className="clear-filters" onClick={() => { setDateFrom(""); setDateTo(""); setActivityType(""); setNeedsEnrichment(false); setPage(0); }}>Clear filters</button>
+        </div>
         {error && <div className="error-banner">{error}<span>Is the API running on localhost:8000?</span></div>}
         {loading ? <div className="empty-state">Loading workouts…</div> : workouts.length === 0 ? (
           <div className="empty-state"><div className="empty-icon"><CalendarDays size={22} /></div><h3>No workouts yet</h3><p>Log your first session to start building your training history.</p><button className="secondary-button" onClick={startCreate}><Plus size={16} /> Add first workout</button></div>
@@ -195,7 +243,7 @@ export default function App() {
             <div className="list-header"><span>SESSION</span><span>DISTANCE</span><span>GAIN</span><span>MAX ELEV.</span><span>TIME</span><span>PACK</span><span>RPE</span><span /></div>
             {workouts.map(workout => (
               <div className="workout-row" key={workout.id} role="button" tabIndex={0} onClick={() => startEdit(workout)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); startEdit(workout); } }}>
-                <span className="session-cell"><span className="activity-icon">{activityIcon(workout.activity_type)}</span><span className="session-info"><strong>{workout.activity_type}</strong><small>{prettyDate(workout.local_date)} <i className={workout.source === "oura" ? "source-tag" : "source-manual"}>{workout.source === "oura" ? "OURA" : "MANUAL"}</i></small></span></span>
+                <span className="session-cell"><span className="activity-icon">{activityIcon(workout.activity_type)}</span><span className="session-info"><strong>{workout.activity_type}</strong><small>{prettyDate(workout.local_date)} <i className={workout.source === "oura" ? "source-tag" : "source-manual"}>{workout.source === "oura" ? "OURA" : "MANUAL"}</i>{(workout.activity_type.toLowerCase().includes("hike") || workout.activity_type.toLowerCase().includes("walk")) && (workout.pack_weight_lb == null || workout.session_rpe == null || workout.elevation_gain_m == null || workout.max_elevation_m == null) ? <i className="needs-tag">NEEDS DETAILS</i> : null}</small></span></span>
                 <span className="data-cell">{formatDistance(workout.distance_m)}</span>
                 <span className="data-cell">{formatGain(workout.elevation_gain_m)}</span>
                 <span className="data-cell">{formatMaxElevation(workout.max_elevation_m)}</span>
@@ -205,6 +253,16 @@ export default function App() {
                 <button className="delete-button" type="button" aria-label={`Delete ${workout.activity_type} on ${prettyDate(workout.local_date)}`} title="Delete workout" disabled={deletingId === workout.id} onClick={event => { event.stopPropagation(); void deleteWorkout(workout); }}><Trash2 size={16} /></button>
               </div>
             ))}
+          </div>
+        )}
+        {!loading && totalCount > 0 && (
+          <div className="pagination-bar">
+            <span>Showing {firstVisible}–{lastVisible} of {totalCount} matching workouts</span>
+            <div className="pagination-controls">
+              <button className="secondary-button" disabled={page === 0} onClick={() => setPage(value => Math.max(0, value - 1))}>Previous</button>
+              <span>Page {page + 1} of {pageCount}</span>
+              <button className="secondary-button" disabled={page + 1 >= pageCount} onClick={() => setPage(value => value + 1)}>Next</button>
+            </div>
           </div>
         )}
       </section>
