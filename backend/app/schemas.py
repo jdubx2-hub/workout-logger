@@ -54,8 +54,6 @@ class OuraWorkoutImport(BaseModel):
     source_record_id: str = Field(min_length=1, max_length=100)
     activity_type: str = Field(min_length=1, max_length=60)
     local_date: date
-    started_at: str | None = None
-    timezone: str | None = None
     duration_seconds: int | None = Field(default=None, ge=0)
     distance_m: float | None = Field(default=None, ge=0)
 
