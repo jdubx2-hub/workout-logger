@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import database
-from .schemas import CheckinUpsert, WorkoutCreate, WorkoutResponse, WorkoutUpdate
+from .schemas import CheckinUpsert, OuraWorkoutImportBatch, WorkoutCreate, WorkoutResponse, WorkoutUpdate
 
 app = FastAPI(title="Workout Logger API", version="0.1.0")
 
@@ -121,3 +121,14 @@ def checkins(date_from: date | None = Query(default=None, alias="from"), date_to
     for item in items:
         item["context_flags"] = json.loads(item["context_flags"])
     return {"items": items, "count": len(items)}
+
+
+@app.post("/api/v1/import/oura/workouts")
+def import_oura_workouts(payload: OuraWorkoutImportBatch) -> dict[str, int]:
+    """Import only normalized Oura workout essentials; raw provider records are not stored."""
+    items = []
+    for workout in payload.items:
+        item = workout.model_dump(mode="json")
+        item.update({"id": str(uuid4())})
+        items.append(item)
+    return database.import_oura_workouts(items)
