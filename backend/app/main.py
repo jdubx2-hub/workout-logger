@@ -35,18 +35,34 @@ def health() -> dict[str, str]:
 
 @app.get("/api/v1/workouts")
 def workouts(
-    limit: int = Query(default=20, ge=1, le=100),
-    before: date | None = None,
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     date_from: date | None = Query(default=None, alias="from"),
     date_to: date | None = Query(default=None, alias="to"),
+    activity_type: str | None = Query(default=None, min_length=1, max_length=60),
+    needs_enrichment: bool = False,
 ) -> dict:
-    items = database.list_workouts(
+    items, total = database.list_workouts(
         limit=limit,
-        before=before.isoformat() if before else None,
+        offset=offset,
         date_from=date_from.isoformat() if date_from else None,
         date_to=date_to.isoformat() if date_to else None,
+        activity_type=activity_type,
+        needs_enrichment=needs_enrichment,
     )
-    return {"items": items, "count": len(items), "limit": limit}
+    return {
+        "items": items,
+        "count": len(items),
+        "total_count": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@app.get("/api/v1/training-summary")
+def training_summary() -> dict:
+    """Return whole-history metrics, independent of workout list pagination/filters."""
+    return database.training_summary()
 
 
 @app.get("/api/v1/workouts/{workout_id}")
