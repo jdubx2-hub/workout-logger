@@ -13,7 +13,7 @@ Query parameters:
 - offset: zero-based row offset for page navigation.
 - from, to: optional inclusive local-date filters.
 - activity_type: optional exact activity type.
-- needs_enrichment: when true, returns hikes/walks missing pack weight, RPE, elevation gain, .
+- needs_enrichment: when true, returns hikes/walks missing pack weight, RPE, elevation gain.
 
 The response includes items, count on this page, total_count matching the filters, limit, and offset. Pagination never limits whole-history metrics.
 
