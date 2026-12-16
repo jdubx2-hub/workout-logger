@@ -99,7 +99,7 @@ def _workout_filters(
         )
         clauses.append(
             "(pack_weight_lb IS NULL OR session_rpe IS NULL "
-            "OR elevation_gain_m IS NULL OR max_elevation_m IS NULL)"
+            "OR elevation_gain_m IS NULL)"
         )
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     return where, params
@@ -311,6 +311,64 @@ def import_oura_workouts(items: list[dict[str, Any]]) -> dict[str, int]:
                         item.get("timezone"),
                         item.get("duration_seconds"),
                         item.get("distance_m"),
+                        item["source_record_id"],
+                    ),
+                )
+                created += 1
+    return {"created": created, "updated": updated, "processed": created + updated}
+
+
+
+def import_health_auto_export_workouts(items: list[dict[str, Any]]) -> dict[str, int]:
+    """Idempotently upsert Apple Health summaries without overwriting enrichment."""
+    created = 0
+    updated = 0
+    with connection() as conn:
+        for item in items:
+            existing = conn.execute(
+                "SELECT id FROM workouts WHERE source = 'apple_health' AND source_record_id = ?",
+                (item["source_record_id"],),
+            ).fetchone()
+            if existing:
+                conn.execute(
+                    """UPDATE workouts
+                       SET activity_type = ?,
+                           local_date = ?,
+                           started_at = COALESCE(?, started_at),
+                           timezone = COALESCE(?, timezone),
+                           duration_seconds = COALESCE(?, duration_seconds),
+                           distance_m = COALESCE(?, distance_m),
+                           elevation_gain_m = COALESCE(?, elevation_gain_m),
+                           updated_at = CURRENT_TIMESTAMP
+                       WHERE id = ?""",
+                    (
+                        item["activity_type"],
+                        item["local_date"],
+                        item.get("started_at"),
+                        item.get("timezone"),
+                        item.get("duration_seconds"),
+                        item.get("distance_m"),
+                        item.get("elevation_gain_m"),
+                        existing["id"],
+                    ),
+                )
+                updated += 1
+            else:
+                conn.execute(
+                    """INSERT INTO workouts (
+                           id, activity_type, local_date, started_at, timezone,
+                           duration_seconds, distance_m, elevation_gain_m,
+                           source, source_record_id
+                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'apple_health', ?)""",
+                    (
+                        item["id"],
+                        item["activity_type"],
+                        item["local_date"],
+                        item.get("started_at"),
+                        item.get("timezone"),
+                        item.get("duration_seconds"),
+                        item.get("distance_m"),
+                        item.get("elevation_gain_m"),
                         item["source_record_id"],
                     ),
                 )
