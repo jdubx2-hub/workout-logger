@@ -22,7 +22,7 @@ Represents one completed activity.
 | created_at | datetime | Record creation timestamp |
 | updated_at | datetime | Last update timestamp |
 
-A manually created workout has source=manual and no source_record_id. Imported records should have a stable external identifier. Maximum elevation is not part of the active import contract.
+A manually created workout has source=manual and no source_record_id. Imported records should have a stable external identifier. Maximum elevation is not part of the active workout model or import contract. The legacy nullable database column may remain during transition, but new API writes do not populate it.
 
 ## Workout enrichment
 
