@@ -1,11 +1,11 @@
 from datetime import date
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, Header, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import database
-from .schemas import CheckinUpsert, OuraWorkoutImportBatch, WorkoutCreate, WorkoutResponse, WorkoutUpdate
+from .schemas import CheckinUpsert, HealthAutoExportPayload, OuraWorkoutImportBatch, WorkoutCreate, WorkoutResponse, WorkoutUpdate\nfrom .health_auto_export import normalize_health_auto_export
 
 app = FastAPI(title="Workout Logger API", version="0.1.0")
 
@@ -148,3 +148,36 @@ def import_oura_workouts(payload: OuraWorkoutImportBatch) -> dict[str, int]:
         item.update({"id": str(uuid4())})
         items.append(item)
     return database.import_oura_workouts(items)
+
+
+
+@app.post("/api/v1/import/apple-health/workouts")
+def import_apple_health_workouts(
+    payload: HealthAutoExportPayload,
+    token: str | None = Header(default=None, alias="X-Health-Auto-Export-Token"),
+) -> dict[str, int]:
+    """Import minimal Apple Health workout summaries from Health Auto Export."""
+    expected_token = os.getenv("HEALTH_AUTO_EXPORT_TOKEN")
+    if not expected_token:
+        raise HTTPException(
+            status_code=503,
+            detail="Apple Health import is disabled until HEALTH_AUTO_EXPORT_TOKEN is configured",
+        )
+    if not token or not secrets.compare_digest(token, expected_token):
+        raise HTTPException(status_code=401, detail="Invalid or missing import token")
+
+    try:
+        items, skipped_oura, skipped_invalid = normalize_health_auto_export(
+            payload.model_dump(mode="python")
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    for item in items:
+        item["id"] = str(uuid4())
+    result = database.import_health_auto_export_workouts(items)
+    return {
+        **result,
+        "skipped_oura": skipped_oura,
+        "skipped_invalid": skipped_invalid,
+    }
