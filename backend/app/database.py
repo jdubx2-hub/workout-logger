@@ -185,7 +185,7 @@ def get_workout(workout_id: str) -> dict[str, Any] | None:
 def create_workout(data: dict[str, Any]) -> dict[str, Any]:
     fields = [
         "id", "activity_type", "started_at", "local_date", "timezone", "duration_seconds",
-        "distance_m", "elevation_gain_m", "max_elevation_m", "source", "source_record_id", "pack_weight_lb",
+        "distance_m", "elevation_gain_m", "source", "source_record_id", "pack_weight_lb",
         "session_rpe", "notes",
     ]
     values = [data.get(field) for field in fields]
@@ -202,7 +202,7 @@ def create_workout(data: dict[str, Any]) -> dict[str, Any]:
 
 def update_workout(workout_id: str, data: dict[str, Any]) -> dict[str, Any] | None:
     allowed = ["activity_type", "started_at", "local_date", "timezone", "duration_seconds",
-               "distance_m", "elevation_gain_m", "max_elevation_m", "pack_weight_lb", "session_rpe", "notes"]
+               "distance_m", "elevation_gain_m", "pack_weight_lb", "session_rpe", "notes"]
     updates = [(key, data[key]) for key in allowed if key in data]
     if not updates:
         return get_workout(workout_id)
