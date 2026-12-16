@@ -1,11 +1,14 @@
 from datetime import date
+import os
+import secrets
 from uuid import uuid4
 
 from fastapi import FastAPI, Header, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import database
-from .schemas import CheckinUpsert, HealthAutoExportPayload, OuraWorkoutImportBatch, WorkoutCreate, WorkoutResponse, WorkoutUpdate\nfrom .health_auto_export import normalize_health_auto_export
+from .schemas import CheckinUpsert, HealthAutoExportPayload, OuraWorkoutImportBatch, WorkoutCreate, WorkoutResponse, WorkoutUpdate
+from .health_auto_export import normalize_health_auto_export
 
 app = FastAPI(title="Workout Logger API", version="0.1.0")
 
