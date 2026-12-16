@@ -149,7 +149,7 @@ def training_summary() -> dict[str, Any]:
                       SUM(CASE WHEN elevation_gain_m IS NULL THEN 1 ELSE 0 END) AS missing_gain,
                       SUM(CASE WHEN max_elevation_m IS NULL THEN 1 ELSE 0 END) AS missing_max_elevation,
                       SUM(CASE WHEN pack_weight_lb IS NULL OR session_rpe IS NULL
-                                    OR elevation_gain_m IS NULL OR max_elevation_m IS NULL
+                                    OR elevation_gain_m IS NULL
                                THEN 1 ELSE 0 END) AS needs_enrichment
                FROM workouts
                WHERE LOWER(activity_type) LIKE '%hike%' OR LOWER(activity_type) LIKE '%walk%'"""
