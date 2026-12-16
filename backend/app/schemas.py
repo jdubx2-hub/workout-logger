@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -60,3 +60,8 @@ class OuraWorkoutImport(BaseModel):
 
 class OuraWorkoutImportBatch(BaseModel):
     items: list[OuraWorkoutImport] = Field(min_length=1, max_length=500)
+
+
+
+class HealthAutoExportPayload(BaseModel):
+    data: dict[str, Any]
