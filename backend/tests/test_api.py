@@ -161,3 +161,102 @@ def test_workout_pagination_filters_and_whole_history_summary(tmp_path, monkeypa
         assert {row["activity_type"]: row["count"] for row in summary["activities"]} == {
             "Cycling": 1, "Walking": 1, "Hike": 1
         }
+
+
+
+def test_health_auto_export_import_filters_oura_and_is_idempotent(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "health-export.db")
+    monkeypatch.setenv("HEALTH_AUTO_EXPORT_TOKEN", "test-secret")
+    database.init_db()
+    payload = {
+        "data": {
+            "workouts": [
+                {
+                    "id": "APPLE-WORKOUT-1",
+                    "name": "Outdoor Walk",
+                    "start": "2026-12-13 09:23:29 -0800",
+                    "end": "2026-12-13 10:50:40 -0800",
+                    "duration": 5230.772,
+                    "distance": {"qty": 4.7616404, "units": "mi"},
+                    "elevationUp": {"qty": 989.2388, "units": "ft"},
+                    "source": {
+                        "name": "Jesse's Apple Watch",
+                        "identifier": "com.apple.health.watch",
+                    },
+                    "activities": [{"activityType": "walking"}],
+                    "metadata": {"HKTimeZone": "America/Los_Angeles"},
+                    "route": [{"latitude": 34.0, "longitude": -118.0}],
+                },
+                {
+                    "id": "OURA-WORKOUT-1",
+                    "name": "Walk",
+                    "start": "2026-12-13 15:51:00 -0800",
+                    "duration": 2220,
+                    "distance": {"qty": 1.4, "units": "mi"},
+                    "source": {"name": "Oura", "identifier": "com.ouraring.oura"},
+                },
+            ]
+        }
+    }
+    headers = {"X-Health-Auto-Export-Token": "test-secret"}
+    with TestClient(app) as client:
+        unauthorized = client.post("/api/v1/import/apple-health/workouts", json=payload)
+        assert unauthorized.status_code == 401
+
+        first = client.post("/api/v1/import/apple-health/workouts", json=payload, headers=headers)
+        assert first.status_code == 200
+        assert first.json() == {
+            "created": 1, "updated": 0, "processed": 1,
+            "skipped_oura": 1, "skipped_invalid": 0,
+        }
+
+        workout = client.get("/api/v1/workouts").json()["items"][0]
+        workout_id = workout["id"]
+        assert workout["source"] == "apple_health"
+        assert workout["source_record_id"] == "APPLE-WORKOUT-1"
+        assert workout["activity_type"] == "Walking"
+        assert workout["local_date"] == "2026-12-13"
+        assert workout["timezone"] == "America/Los_Angeles"
+        assert workout["duration_seconds"] == 5231
+        assert abs(workout["distance_m"] - 7663.1) < 1
+        assert abs(workout["elevation_gain_m"] - 301.5) < 1
+        assert workout["max_elevation_m"] is None
+        assert client.get("/api/v1/workouts").json()["total_count"] == 1
+
+        enriched = client.patch(
+            f"/api/v1/workouts/{workout_id}",
+            json={"pack_weight_lb": 21, "session_rpe": 6, "notes": "Test enrichment"},
+        )
+        assert enriched.status_code == 200
+
+        second = client.post("/api/v1/import/apple-health/workouts", json=payload, headers=headers)
+        assert second.status_code == 200
+        assert second.json()["created"] == 0
+        assert second.json()["updated"] == 1
+
+        refreshed = client.get(f"/api/v1/workouts/{workout_id}").json()
+        assert refreshed["pack_weight_lb"] == 21
+        assert refreshed["session_rpe"] == 6
+        assert refreshed["notes"] == "Test enrichment"
+        assert client.get("/api/v1/workouts").json()["total_count"] == 1
+
+
+def test_health_auto_export_import_requires_configuration_and_valid_shape(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "health-export-config.db")
+    monkeypatch.delenv("HEALTH_AUTO_EXPORT_TOKEN", raising=False)
+    database.init_db()
+    with TestClient(app) as client:
+        disabled = client.post(
+            "/api/v1/import/apple-health/workouts",
+            json={"data": {"workouts": []}},
+            headers={"X-Health-Auto-Export-Token": "anything"},
+        )
+        assert disabled.status_code == 503
+
+        monkeypatch.setenv("HEALTH_AUTO_EXPORT_TOKEN", "test-secret")
+        invalid = client.post(
+            "/api/v1/import/apple-health/workouts",
+            json={"data": {"not_workouts": []}},
+            headers={"X-Health-Auto-Export-Token": "test-secret"},
+        )
+        assert invalid.status_code == 422
