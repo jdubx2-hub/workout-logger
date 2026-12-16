@@ -13,13 +13,13 @@ Query parameters:
 - offset: zero-based row offset for page navigation.
 - from, to: optional inclusive local-date filters.
 - activity_type: optional exact activity type.
-- needs_enrichment: when true, returns hikes/walks missing pack weight, RPE, elevation gain, or maximum elevation.
+- needs_enrichment: when true, returns hikes/walks missing pack weight, RPE, elevation gain, .
 
 The response includes items, count on this page, total_count matching the filters, limit, and offset. Pagination never limits whole-history metrics.
 
 ### GET /api/v1/training-summary
 
-Returns whole-history metrics independent of list pagination and filters: total workouts, first/last dates, summed distance and elevation gain, activity-type counts, source counts, and enrichment completeness for hikes/walks. A hike/walk is flagged as needing enrichment if pack weight, RPE, elevation gain, or maximum elevation is missing.
+Returns whole-history metrics independent of list pagination and filters: total workouts, first/last dates, summed distance and elevation gain, activity-type counts, source counts, and enrichment completeness for hikes/walks. A hike/walk is flagged as needing enrichment if pack weight, RPE, elevation gain,  is missing.
 
 ### GET /api/v1/workouts/{workout_id}
 
@@ -33,7 +33,7 @@ Creates a manual workout. Allow partial records; validate only fields that are p
 
 Updates user-editable workout enrichment and permitted workout metadata. Imported source-owned fields should not be editable through the enrichment update path.
 
-## Daily check-ins
+## Apple Health import\n\n### POST /api/v1/import/apple-health/workouts\n\nAccepts the Health Auto Export JSON v2 object containing `data.workouts`. Requires the `X-Health-Auto-Export-Token` header to match the server-side `HEALTH_AUTO_EXPORT_TOKEN` environment variable. Returns 503 when the integration is not configured and 401 for a missing or invalid token.\n\nThe importer stores only source UUID, activity type, start timestamp, local date, timezone, duration, distance, and elevation gain. It records source as `apple_health`, skips Oura-originated records, ignores route/GPX and ancillary health measurements, and upserts idempotently without overwriting user enrichment. Maximum elevation is not imported or required.\n\n## Daily check-ins
 
 ### GET /api/v1/check-ins
 
@@ -64,7 +64,7 @@ Future endpoint. Produces a bounded, portable assessment package containing work
 - JSON request and response bodies.
 - ISO 8601 timestamps with offsets where applicable.
 - Explicit local calendar dates (YYYY-MM-DD) for date-based workflows.
-- Metric units in stored/API source fields (distance_m, elevation_gain_m, max_elevation_m); user-facing units can be converted by the client.
+- Metric units in stored/API source fields (distance_m, elevation_gain_m); user-facing units can be converted by the client.
 - Unknown values are null, not zero.
 - Use stable internal workout IDs; expose source and source record ID for traceability without coupling consumers to provider payloads.
 - Return clear validation errors and standard HTTP status codes.
