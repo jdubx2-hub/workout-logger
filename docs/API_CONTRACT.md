@@ -33,7 +33,15 @@ Creates a manual workout. Allow partial records; validate only fields that are p
 
 Updates user-editable workout enrichment and permitted workout metadata. Imported source-owned fields should not be editable through the enrichment update path.
 
-## Apple Health import\n\n### POST /api/v1/import/apple-health/workouts\n\nAccepts the Health Auto Export JSON v2 object containing `data.workouts`. Requires the `X-Health-Auto-Export-Token` header to match the server-side `HEALTH_AUTO_EXPORT_TOKEN` environment variable. Returns 503 when the integration is not configured and 401 for a missing or invalid token.\n\nThe importer stores only source UUID, activity type, start timestamp, local date, timezone, duration, distance, and elevation gain. It records source as `apple_health`, skips Oura-originated records, ignores route/GPX and ancillary health measurements, and upserts idempotently without overwriting user enrichment. Maximum elevation is not imported or required.\n\n## Daily check-ins
+## Apple Health import
+
+### POST /api/v1/import/apple-health/workouts
+
+Accepts the Health Auto Export JSON v2 object containing `data.workouts`. Requires the `X-Health-Auto-Export-Token` header to match the server-side `HEALTH_AUTO_EXPORT_TOKEN` environment variable. Returns 503 when the integration is not configured and 401 for a missing or invalid token.
+
+The importer stores only source UUID, activity type, start timestamp, local date, timezone, duration, distance, and elevation gain. It records source as `apple_health`, skips Oura-originated records, ignores route/GPX and ancillary health measurements, and upserts idempotently without overwriting user enrichment. Maximum elevation is not imported or required.
+
+## Daily check-ins
 
 ### GET /api/v1/check-ins
 
