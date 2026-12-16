@@ -16,13 +16,13 @@ Represents one completed activity.
 | duration_seconds | integer/null | Unknown is null, not zero |
 | distance_m | number/null | Unknown is null |
 | elevation_gain_m | number/null | Total elevation gained |
-| max_elevation_m | number/null | Highest elevation reached during the workout |
-| source | string | e.g. manual, oura |
+| legacy max_elevation_m | number/null | Highest elevation reached during the workout |
+| source | string | e.g. manual, oura, apple_health |
 | source_record_id | string/null | Stable external ID; unique with source when present |
 | created_at | datetime | Record creation timestamp |
 | updated_at | datetime | Last update timestamp |
 
-A manually created workout has source=manual and no source_record_id. Imported records should have a stable external identifier.
+A manually created workout has source=manual and no source_record_id. Imported records should have a stable external identifier. Maximum elevation is not part of the active import contract.
 
 ## Workout enrichment
 
