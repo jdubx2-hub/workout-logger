@@ -69,7 +69,7 @@ def test_workout_pagination_filters_and_whole_history_summary(tmp_path, monkeypa
     with TestClient(app) as client:
         records = [
             {"activity_type": "Hike", "local_date": "2026-12-01", "distance_m": 10000, "pack_weight_lb": 20},
-            {"activity_type": "Walking", "local_date": "2026-12-02", "distance_m": 3000, "pack_weight_lb": 10, "session_rpe": 3, "elevation_gain_m": 20, "max_elevation_m": 50},
+            {"activity_type": "Walking", "local_date": "2026-12-02", "distance_m": 3000, "pack_weight_lb": 10, "session_rpe": 3, "elevation_gain_m": 20},
             {"activity_type": "Cycling", "local_date": "2026-12-03", "distance_m": 20000},
         ]
         for record in records:
