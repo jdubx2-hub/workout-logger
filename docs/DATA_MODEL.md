@@ -16,13 +16,12 @@ Represents one completed activity.
 | duration_seconds | integer/null | Unknown is null, not zero |
 | distance_m | number/null | Unknown is null |
 | elevation_gain_m | number/null | Total elevation gained |
-| legacy max_elevation_m | number/null | Highest elevation reached during the workout |
-| source | string | e.g. manual, oura, apple_health |
+| source | string | e.g. manual, apple_health |
 | source_record_id | string/null | Stable external ID; unique with source when present |
 | created_at | datetime | Record creation timestamp |
 | updated_at | datetime | Last update timestamp |
 
-A manually created workout has source=manual and no source_record_id. Imported records should have a stable external identifier. Maximum elevation is not part of the active workout model or import contract. The legacy nullable database column may remain during transition, but new API writes do not populate it.
+A manually created workout has source=manual and no source_record_id. Imported records should have a stable external identifier. Maximum elevation is not part of the workout model.
 
 ## Workout enrichment
 
@@ -71,7 +70,7 @@ The initial UI may expose one response per workout. The model can support multip
 3. Never overwrite user enrichment, daily check-ins, or physical responses during import.
 4. Missing source values do not erase known user-entered values.
 5. Preserve the source timestamp and offset where available, and derive/store the local calendar date explicitly.
-6. Store raw provider payloads only if permitted by the provider's current API terms and only when there is a clear operational need. Do not assume indefinite retention is allowed.
+6. Store raw Health Auto Export payloads separately from normalized workout records, with access controls and backups.
 
 ## Units
 
