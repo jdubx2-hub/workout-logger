@@ -14,7 +14,7 @@ A lightweight, mobile-first personal training log. Workout Logger records what h
 
 ## Import sources
 
-- **Apple Health / Health Auto Export:** hikes, swims, and other Apple Watch activities. The importer retains workout UUID, activity type, start time/local date, timezone, duration, distance, and elevation gain when available. Workouts originally recorded by Oura and synchronized into Apple Health are included.
+- **Apple Health / Health Auto Export:** workouts available in Apple Health, including Apple Watch and Oura-synced activities. The importer retains workout UUID, activity type, start time/local date, timezone, duration, distance, and elevation gain when available. Workouts originally recorded by Oura and synchronized into Apple Health are included.
 
 The Apple Health importer intentionally ignores route/GPX coordinates and ancillary health measurements. Maximum elevation is not required.
 
