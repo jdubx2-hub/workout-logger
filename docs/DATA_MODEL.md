@@ -70,7 +70,7 @@ The initial UI may expose one response per workout. The model can support multip
 3. Never overwrite user enrichment, daily check-ins, or physical responses during import.
 4. Missing source values do not erase known user-entered values.
 5. Preserve the source timestamp and offset where available, and derive/store the local calendar date explicitly.
-6. Store raw Health Auto Export payloads separately from normalized workout records, with access controls and backups.
+6. Store each complete original Health Auto Export request as gzip-compressed JSON outside the normalized workout database. Use content hashes for retry deduplication, owner-only filesystem permissions, a persistent archive directory, and independent backups.
 
 ## Units
 
