@@ -11,6 +11,7 @@ A lightweight, mobile-first personal training log. Workout Logger records what h
 - FastAPI + SQLite backend; React + TypeScript + Vite frontend.
 - Whole-history training summary, activity breakdown, date/activity filters, missing-enrichment filter, and compact paginated workout history.
 - Token-protected Health Auto Export import for minimal Apple Health workout summaries.
+- Automatic, content-addressed gzip archive of each complete original export, stored separately from the workout database.
 
 ## Import sources
 
@@ -18,7 +19,7 @@ A lightweight, mobile-first personal training log. Workout Logger records what h
 
 The Apple Health importer intentionally ignores route/GPX coordinates and ancillary health measurements. Maximum elevation is not required.
 
-Set `HEALTH_AUTO_EXPORT_TOKEN` on the backend to enable the Apple Health import endpoint. Configure Health Auto Export to POST JSON to `/api/v1/import/apple-health/workouts` with the same value in the `X-Health-Auto-Export-Token` header. The endpoint returns 503 until the environment variable is configured and 401 for an invalid token.
+Set `HEALTH_AUTO_EXPORT_TOKEN` on the backend to enable the Apple Health import endpoint. Every authenticated request is archived in full before workout normalization. Archives are stored as gzip-compressed JSON under `backend/data/archive/apple-health/YYYY/MM/DD/` by default. Set `HEALTH_AUTO_EXPORT_ARCHIVE_DIR` to choose another location (recommended on a server: a dedicated persistent directory outside the application checkout). Files are content-addressed by SHA-256, so byte-identical retries do not create duplicate archive files. Directories are restricted to owner access and files to owner read/write access on POSIX systems. Back up this archive separately from the SQLite database. Configure Health Auto Export to POST JSON to `/api/v1/import/apple-health/workouts` with the same value in the `X-Health-Auto-Export-Token` header. The endpoint returns 503 until the environment variable is configured and 401 for an invalid token.
 
 Public deployment still requires authentication for the rest of the API; do not expose the app publicly until that is addressed.
 
@@ -34,6 +35,8 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 export HEALTH_AUTO_EXPORT_TOKEN='replace-with-a-long-random-secret'
+# Optional: choose a persistent directory outside the code checkout
+export HEALTH_AUTO_EXPORT_ARCHIVE_DIR='/var/lib/workout-logger/archive/apple-health'
 uvicorn app.main:app --reload
 ```
 
