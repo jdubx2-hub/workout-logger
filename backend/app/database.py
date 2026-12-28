@@ -73,6 +73,7 @@ def init_db() -> None:
 
 def row_to_workout(row: sqlite3.Row) -> dict[str, Any]:
     item = dict(row)
+    item.pop("max_elevation_m", None)  # Legacy SQLite column; no longer part of the API model.
     return item
 
 
