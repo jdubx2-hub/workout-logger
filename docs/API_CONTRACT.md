@@ -39,7 +39,7 @@ Updates user-editable workout enrichment and permitted workout metadata. Importe
 
 Accepts the Health Auto Export JSON v2 object containing `data.workouts`. Requires the `X-Health-Auto-Export-Token` header to match the server-side `HEALTH_AUTO_EXPORT_TOKEN` environment variable. Returns 503 when the integration is not configured and 401 for a missing or invalid token.
 
-The importer stores only source UUID, activity type, start timestamp, local date, timezone, duration, distance, and elevation gain. It records source as `apple_health`, includes Oura-originated records, ignores route/GPX and ancillary health measurements, and upserts idempotently without overwriting user enrichment. Maximum elevation is not imported or required.
+Before normalization, the endpoint archives the complete original HTTP request body as gzip-compressed JSON outside the workout database. The default archive location is `backend/data/archive/apple-health/YYYY/MM/DD/`; `HEALTH_AUTO_EXPORT_ARCHIVE_DIR` overrides it. Files are named by SHA-256 of the original request bytes, making identical retries idempotent. The response includes `archived`, `archive_id`, and `archive_compressed_bytes`. If archiving fails, the endpoint returns 503 and does not proceed with workout ingestion. The importer stores only source UUID, activity type, start timestamp, local date, timezone, duration, distance, and elevation gain. It records source as `apple_health`, includes Oura-originated records, ignores route/GPX and ancillary health measurements, and upserts idempotently without overwriting user enrichment. Maximum elevation is not imported or required.
 
 ## Daily check-ins
 
