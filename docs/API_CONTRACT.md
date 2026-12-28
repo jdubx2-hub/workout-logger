@@ -19,7 +19,7 @@ The response includes items, count on this page, total_count matching the filter
 
 ### GET /api/v1/training-summary
 
-Returns whole-history metrics independent of list pagination and filters: total workouts, first/last dates, summed distance and elevation gain, activity-type counts, source counts, and enrichment completeness for hikes/walks. A hike/walk is flagged as needing enrichment if pack weight, RPE, elevation gain,  is missing.
+Returns whole-history metrics independent of list pagination and filters: total workouts, first/last dates, summed distance and elevation gain, activity-type counts, source counts, and enrichment completeness for hikes/walks. A hike/walk is flagged as needing enrichment if pack weight, RPE, elevation gain is missing.
 
 ### GET /api/v1/workouts/{workout_id}
 
@@ -39,7 +39,7 @@ Updates user-editable workout enrichment and permitted workout metadata. Importe
 
 Accepts the Health Auto Export JSON v2 object containing `data.workouts`. Requires the `X-Health-Auto-Export-Token` header to match the server-side `HEALTH_AUTO_EXPORT_TOKEN` environment variable. Returns 503 when the integration is not configured and 401 for a missing or invalid token.
 
-The importer stores only source UUID, activity type, start timestamp, local date, timezone, duration, distance, and elevation gain. It records source as `apple_health`, skips Oura-originated records, ignores route/GPX and ancillary health measurements, and upserts idempotently without overwriting user enrichment. Maximum elevation is not imported or required.
+The importer stores only source UUID, activity type, start timestamp, local date, timezone, duration, distance, and elevation gain. It records source as `apple_health`, includes Oura-originated records, ignores route/GPX and ancillary health measurements, and upserts idempotently without overwriting user enrichment. Maximum elevation is not imported or required.
 
 ## Daily check-ins
 
