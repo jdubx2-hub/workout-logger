@@ -147,7 +147,6 @@ def training_summary() -> dict[str, Any]:
                       SUM(CASE WHEN pack_weight_lb IS NULL THEN 1 ELSE 0 END) AS missing_pack,
                       SUM(CASE WHEN session_rpe IS NULL THEN 1 ELSE 0 END) AS missing_rpe,
                       SUM(CASE WHEN elevation_gain_m IS NULL THEN 1 ELSE 0 END) AS missing_gain,
-                      SUM(CASE WHEN max_elevation_m IS NULL THEN 1 ELSE 0 END) AS missing_max_elevation,
                       SUM(CASE WHEN pack_weight_lb IS NULL OR session_rpe IS NULL
                                     OR elevation_gain_m IS NULL
                                THEN 1 ELSE 0 END) AS needs_enrichment
@@ -170,7 +169,6 @@ def training_summary() -> dict[str, Any]:
             "missing_pack": hike_walk["missing_pack"] or 0,
             "missing_rpe": hike_walk["missing_rpe"] or 0,
             "missing_gain": hike_walk["missing_gain"] or 0,
-            "missing_max_elevation": hike_walk["missing_max_elevation"] or 0,
         },
         "sources": {row["source"]: row["count"] for row in source_counts},
     }
@@ -263,60 +261,6 @@ def save_checkin(local_date: str, data: dict[str, Any]) -> dict[str, Any]:
     result = get_checkin(local_date)
     assert result is not None
     return result
-
-
-def import_oura_workouts(items: list[dict[str, Any]]) -> dict[str, int]:
-    """Upsert minimal Oura workout fields without touching user-entered enrichment."""
-    created = 0
-    updated = 0
-    with connection() as conn:
-        for item in items:
-            existing = conn.execute(
-                "SELECT id FROM workouts WHERE source = 'oura' AND source_record_id = ?",
-                (item["source_record_id"],),
-            ).fetchone()
-            if existing:
-                conn.execute(
-                    """UPDATE workouts
-                       SET activity_type = ?,
-                           local_date = ?,
-                           started_at = COALESCE(?, started_at),
-                           timezone = COALESCE(?, timezone),
-                           duration_seconds = COALESCE(?, duration_seconds),
-                           distance_m = COALESCE(?, distance_m),
-                           updated_at = CURRENT_TIMESTAMP
-                       WHERE id = ?""",
-                    (
-                        item["activity_type"],
-                        item["local_date"],
-                        item.get("started_at"),
-                        item.get("timezone"),
-                        item.get("duration_seconds"),
-                        item.get("distance_m"),
-                        existing["id"],
-                    ),
-                )
-                updated += 1
-            else:
-                conn.execute(
-                    """INSERT INTO workouts (
-                           id, activity_type, local_date, started_at, timezone,
-                           duration_seconds, distance_m, source, source_record_id
-                       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'oura', ?)""",
-                    (
-                        item["id"],
-                        item["activity_type"],
-                        item["local_date"],
-                        item.get("started_at"),
-                        item.get("timezone"),
-                        item.get("duration_seconds"),
-                        item.get("distance_m"),
-                        item["source_record_id"],
-                    ),
-                )
-                created += 1
-    return {"created": created, "updated": updated, "processed": created + updated}
-
 
 
 def import_health_auto_export_workouts(items: list[dict[str, Any]]) -> dict[str, int]:
