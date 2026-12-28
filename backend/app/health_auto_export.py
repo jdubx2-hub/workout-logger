@@ -58,26 +58,18 @@ def _activity_type(workout: dict[str, Any]) -> str:
 
 
 def normalize_health_auto_export(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], int, int]:
-    """Return (normalized workouts, skipped Oura records, skipped invalid records)."""
+    """Return normalized workouts and the number of invalid records skipped."""
     data = payload.get("data")
     workouts = data.get("workouts") if isinstance(data, dict) else None
     if not isinstance(workouts, list):
         raise ValueError("Expected Health Auto Export JSON with data.workouts array")
 
     normalized: list[dict[str, Any]] = []
-    skipped_oura = 0
     skipped_invalid = 0
 
     for workout in workouts:
         if not isinstance(workout, dict):
             skipped_invalid += 1
-            continue
-
-        source = workout.get("source") if isinstance(workout.get("source"), dict) else {}
-        source_name = str(source.get("name") or "").strip().lower()
-        source_identifier = str(source.get("identifier") or "").strip().lower()
-        if source_name == "oura" or "com.ouraring.oura" in source_identifier:
-            skipped_oura += 1
             continue
 
         record_id = workout.get("id")
@@ -110,4 +102,4 @@ def normalize_health_auto_export(payload: dict[str, Any]) -> tuple[list[dict[str
             "elevation_gain_m": _quantity(workout.get("elevationUp"), _ELEVATION_TO_METERS),
         })
 
-    return normalized, skipped_oura, skipped_invalid
+    return normalized, skipped_invalid
