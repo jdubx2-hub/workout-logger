@@ -49,18 +49,5 @@ class CheckinUpsert(BaseModel):
         return value
 
 
-class OuraWorkoutImport(BaseModel):
-    source_record_id: str = Field(min_length=1, max_length=100)
-    activity_type: str = Field(min_length=1, max_length=60)
-    local_date: date
-    duration_seconds: int | None = Field(default=None, ge=0)
-    distance_m: float | None = Field(default=None, ge=0)
-
-
-class OuraWorkoutImportBatch(BaseModel):
-    items: list[OuraWorkoutImport] = Field(min_length=1, max_length=500)
-
-
-
 class HealthAutoExportPayload(BaseModel):
     data: dict[str, Any]
