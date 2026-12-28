@@ -1,3 +1,6 @@
+import gzip
+import json
+
 from fastapi.testclient import TestClient
 
 from app import database
@@ -108,6 +111,8 @@ def test_workout_pagination_filters_and_whole_history_summary(tmp_path, monkeypa
 def test_health_auto_export_import_includes_oura_synced_records_and_is_idempotent(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "health-export.db")
     monkeypatch.setenv("HEALTH_AUTO_EXPORT_TOKEN", "test-secret")
+    archive_dir = tmp_path / "raw-archive"
+    monkeypatch.setenv("HEALTH_AUTO_EXPORT_ARCHIVE_DIR", str(archive_dir))
     database.init_db()
     payload = {
         "data": {
@@ -146,10 +151,16 @@ def test_health_auto_export_import_includes_oura_synced_records_and_is_idempoten
 
         first = client.post("/api/v1/import/apple-health/workouts", json=payload, headers=headers)
         assert first.status_code == 200
-        assert first.json() == {
-            "created": 2, "updated": 0, "processed": 2,
-            "skipped_invalid": 0,
-        }
+        assert first.json()["created"] == 2
+        assert first.json()["updated"] == 0
+        assert first.json()["processed"] == 2
+        assert first.json()["skipped_invalid"] == 0
+        assert first.json()["archived"] is True
+        archive_id = first.json()["archive_id"]
+        archive_files = list(archive_dir.rglob(f"{archive_id}.json.gz"))
+        assert len(archive_files) == 1
+        archived_payload = json.loads(gzip.decompress(archive_files[0].read_bytes()))
+        assert archived_payload == payload
 
         imported = client.get("/api/v1/workouts").json()["items"]
         workout = next(item for item in imported if item["source_record_id"] == "APPLE-WORKOUT-1")
@@ -175,6 +186,8 @@ def test_health_auto_export_import_includes_oura_synced_records_and_is_idempoten
         assert second.status_code == 200
         assert second.json()["created"] == 0
         assert second.json()["updated"] == 2
+        assert second.json()["archive_id"] == archive_id
+        assert len(list(archive_dir.rglob(f"{archive_id}.json.gz"))) == 1
 
         refreshed = client.get(f"/api/v1/workouts/{workout_id}").json()
         assert refreshed["pack_weight_lb"] == 21
