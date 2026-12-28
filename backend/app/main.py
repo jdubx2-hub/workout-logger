@@ -144,7 +144,7 @@ def checkins(date_from: date | None = Query(default=None, alias="from"), date_to
 
 
 @app.post("/api/v1/import/apple-health/workouts")
-def import_apple_health_workouts(
+async def import_apple_health_workouts(
     request: Request,
     payload: HealthAutoExportPayload,
     token: str | None = Header(default=None, alias="X-Health-Auto-Export-Token"),
@@ -162,7 +162,7 @@ def import_apple_health_workouts(
     # Archive the complete original request before normalization. If normalization
     # or database ingestion later fails, the original export is still retained.
     try:
-        archive = archive_health_auto_export(request.body())
+        archive = archive_health_auto_export(await request.body())
     except (OSError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="Unable to archive Apple Health export") from exc
 
