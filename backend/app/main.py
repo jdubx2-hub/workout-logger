@@ -7,7 +7,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import database
-from .schemas import CheckinUpsert, HealthAutoExportPayload, OuraWorkoutImportBatch, WorkoutCreate, WorkoutResponse, WorkoutUpdate
+from .schemas import CheckinUpsert, HealthAutoExportPayload, WorkoutCreate, WorkoutResponse, WorkoutUpdate
 from .health_auto_export import normalize_health_auto_export
 
 app = FastAPI(title="Workout Logger API", version="0.1.0")
@@ -142,18 +142,6 @@ def checkins(date_from: date | None = Query(default=None, alias="from"), date_to
     return {"items": items, "count": len(items)}
 
 
-@app.post("/api/v1/import/oura/workouts")
-def import_oura_workouts(payload: OuraWorkoutImportBatch) -> dict[str, int]:
-    """Import only normalized Oura workout essentials; raw provider records are not stored."""
-    items = []
-    for workout in payload.items:
-        item = workout.model_dump(mode="json")
-        item.update({"id": str(uuid4())})
-        items.append(item)
-    return database.import_oura_workouts(items)
-
-
-
 @app.post("/api/v1/import/apple-health/workouts")
 def import_apple_health_workouts(
     payload: HealthAutoExportPayload,
@@ -170,7 +158,7 @@ def import_apple_health_workouts(
         raise HTTPException(status_code=401, detail="Invalid or missing import token")
 
     try:
-        items, skipped_oura, skipped_invalid = normalize_health_auto_export(
+        items, skipped_invalid = normalize_health_auto_export(
             payload.model_dump(mode="python")
         )
     except ValueError as exc:
@@ -181,6 +169,5 @@ def import_apple_health_workouts(
     result = database.import_health_auto_export_workouts(items)
     return {
         **result,
-        "skipped_oura": skipped_oura,
         "skipped_invalid": skipped_invalid,
     }
