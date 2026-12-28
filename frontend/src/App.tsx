@@ -10,9 +10,6 @@ function formatDistance(meters: number | null) {
 function formatGain(meters: number | null) {
   return meters == null ? "—" : `${Math.round(meters * 3.28084).toLocaleString()} ft`;
 }
-function formatMaxElevation(meters: number | null) {
-  return meters == null ? "—" : `${Math.round(meters * 3.28084).toLocaleString()} ft`;
-}
 function formatDuration(seconds: number | null) {
   if (seconds == null) return "—";
   const hours = Math.floor(seconds / 3600);
@@ -34,7 +31,6 @@ const emptyForm = (): WorkoutInput => ({
   local_date: today,
   distance_m: null,
   elevation_gain_m: null,
-  max_elevation_m: null,
   duration_seconds: null,
   pack_weight_lb: null,
   session_rpe: null,
@@ -105,7 +101,6 @@ export default function App() {
       local_date: workout.local_date,
       distance_m: workout.distance_m,
       elevation_gain_m: workout.elevation_gain_m,
-      max_elevation_m: workout.max_elevation_m,
       duration_seconds: workout.duration_seconds,
       pack_weight_lb: workout.pack_weight_lb,
       session_rpe: workout.session_rpe,
@@ -115,7 +110,7 @@ export default function App() {
     setCreating(false);
   }
 
-  type NumericWorkoutField = "distance_m" | "elevation_gain_m" | "max_elevation_m" | "duration_seconds" | "pack_weight_lb" | "session_rpe";
+  type NumericWorkoutField = "distance_m" | "elevation_gain_m" | "duration_seconds" | "pack_weight_lb" | "session_rpe";
 
   function setNumber(field: NumericWorkoutField, value: string) {
     setForm(current => ({ ...current, [field]: value === "" ? null : Number(value) }));
@@ -213,7 +208,7 @@ export default function App() {
               <label>Date<input type="date" required value={form.local_date} onChange={e => setForm(v => ({ ...v, local_date: e.target.value }))} /></label>
               <label>Distance <span>(miles)</span><input type="number" min="0" step="0.1" placeholder="e.g. 8.5" value={form.distance_m == null ? "" : (form.distance_m / 1609.344).toString()} onChange={e => setNumber("distance_m", e.target.value === "" ? "" : String(Number(e.target.value) * 1609.344))} /></label>
               <label>Elevation gain <span>(feet)</span><input type="number" min="0" step="50" placeholder="e.g. 2400" value={form.elevation_gain_m == null ? "" : Math.round(form.elevation_gain_m * 3.28084).toString()} onChange={e => setNumber("elevation_gain_m", e.target.value === "" ? "" : String(Number(e.target.value) / 3.28084))} /></label>
-              <label>Max elevation <span>(feet)</span><input type="number" min="0" step="50" placeholder="e.g. 10,800" value={form.max_elevation_m == null ? "" : Math.round(form.max_elevation_m * 3.28084).toString()} onChange={e => setNumber("max_elevation_m", e.target.value === "" ? "" : String(Number(e.target.value) / 3.28084))} /></label>
+              
               <label>Duration <span>(minutes)</span><input type="number" min="0" step="5" placeholder="e.g. 180" value={form.duration_seconds == null ? "" : Math.round(form.duration_seconds / 60).toString()} onChange={e => setNumber("duration_seconds", e.target.value === "" ? "" : String(Number(e.target.value) * 60))} /></label>
               <label>Pack weight <span>(lb)</span><input type="number" min="0" step="0.5" placeholder="e.g. 18" value={form.pack_weight_lb ?? ""} onChange={e => setNumber("pack_weight_lb", e.target.value)} /></label>
               <label>Effort <span>(RPE 1–10)</span><input type="number" min="1" max="10" step="1" placeholder="e.g. 6" value={form.session_rpe ?? ""} onChange={e => setNumber("session_rpe", e.target.value)} /></label>
@@ -238,14 +233,14 @@ export default function App() {
           <div className="empty-state"><div className="empty-icon"><CalendarDays size={22} /></div><h3>{summary?.total_workouts ? "No matching workouts" : "No workouts yet"}</h3><p>{summary?.total_workouts ? "Try adjusting or clearing your filters." : "Log your first session to start building your training history."}</p>{summary?.total_workouts ? <button className="secondary-button" onClick={() => { setDateFrom(""); setDateTo(""); setActivityType(""); setNeedsEnrichment(false); }}>Clear filters</button> : <button className="secondary-button" onClick={startCreate}><Plus size={16} /> Add first workout</button>}</div>
         ) : (
           <div className="workout-list">
-            <div className="list-header"><span>SESSION</span><span>DISTANCE</span><span>GAIN</span><span>MAX ELEV.</span><span>TIME</span><span>PACK</span><span>RPE</span><span /></div>
+            <div className="list-header"><span>SESSION</span><span>DISTANCE</span><span>GAIN</span><span>TIME</span><span>PACK</span><span>RPE</span><span /></div>
             {workouts.map(workout => (
               <div className="workout-entry" key={workout.id}>
                 <div className={editing?.id === workout.id ? "workout-row active" : "workout-row"} role="button" tabIndex={0} aria-expanded={editing?.id === workout.id} onClick={() => startEdit(workout)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); startEdit(workout); } }}>
-                  <span className="session-cell"><span className="activity-icon">{activityIcon(workout.activity_type)}</span><span className="session-info"><strong>{workout.activity_type}</strong><small>{prettyDate(workout.local_date)} <i className={workout.source === "oura" ? "source-tag" : "source-manual"}>{workout.source === "oura" ? "OURA" : "MANUAL"}</i>{(workout.activity_type.toLowerCase().includes("hike") || workout.activity_type.toLowerCase().includes("walk")) && (workout.pack_weight_lb == null || workout.session_rpe == null || workout.elevation_gain_m == null || workout.max_elevation_m == null) ? <i className="needs-tag">NEEDS DETAILS</i> : null}</small></span></span>
+                  <span className="session-cell"><span className="activity-icon">{activityIcon(workout.activity_type)}</span><span className="session-info"><strong>{workout.activity_type}</strong><small>{prettyDate(workout.local_date)} <i className={workout.source === "apple_health" ? "source-tag" : "source-manual"}>{workout.source === "apple_health" ? "APPLE HEALTH" : "MANUAL"}</i>{(workout.activity_type.toLowerCase().includes("hike") || workout.activity_type.toLowerCase().includes("walk")) && (workout.pack_weight_lb == null || workout.session_rpe == null || workout.elevation_gain_m == null) ? <i className="needs-tag">NEEDS DETAILS</i> : null}</small></span></span>
                   <span className="data-cell">{formatDistance(workout.distance_m)}</span>
                   <span className="data-cell">{formatGain(workout.elevation_gain_m)}</span>
-                  <span className="data-cell">{formatMaxElevation(workout.max_elevation_m)}</span>
+                  
                   <span className="data-cell muted-cell">{formatDuration(workout.duration_seconds)}</span>
                   <span className="data-cell">{workout.pack_weight_lb == null ? "—" : `${workout.pack_weight_lb} lb`}</span>
                   <span className="data-cell">{workout.session_rpe == null ? "—" : <span className="rpe-value">{workout.session_rpe}</span>}</span>
@@ -263,7 +258,7 @@ export default function App() {
                         <label>Date<input type="date" required value={form.local_date} onChange={e => setForm(v => ({ ...v, local_date: e.target.value }))} /></label>
                         <label>Distance <span>(miles)</span><input type="number" min="0" step="0.1" placeholder="e.g. 8.5" value={form.distance_m == null ? "" : (form.distance_m / 1609.344).toString()} onChange={e => setNumber("distance_m", e.target.value === "" ? "" : String(Number(e.target.value) * 1609.344))} /></label>
                         <label>Elevation gain <span>(feet)</span><input type="number" min="0" step="50" placeholder="e.g. 2400" value={form.elevation_gain_m == null ? "" : Math.round(form.elevation_gain_m * 3.28084).toString()} onChange={e => setNumber("elevation_gain_m", e.target.value === "" ? "" : String(Number(e.target.value) / 3.28084))} /></label>
-                        <label>Max elevation <span>(feet)</span><input type="number" min="0" step="50" placeholder="e.g. 10,800" value={form.max_elevation_m == null ? "" : Math.round(form.max_elevation_m * 3.28084).toString()} onChange={e => setNumber("max_elevation_m", e.target.value === "" ? "" : String(Number(e.target.value) / 3.28084))} /></label>
+                        
                         <label>Duration <span>(minutes)</span><input type="number" min="0" step="5" placeholder="e.g. 180" value={form.duration_seconds == null ? "" : Math.round(form.duration_seconds / 60).toString()} onChange={e => setNumber("duration_seconds", e.target.value === "" ? "" : String(Number(e.target.value) * 60))} /></label>
                         <label>Pack weight <span>(lb)</span><input type="number" min="0" step="0.5" placeholder="e.g. 18" value={form.pack_weight_lb ?? ""} onChange={e => setNumber("pack_weight_lb", e.target.value)} /></label>
                         <label>Effort <span>(RPE 1–10)</span><input type="number" min="1" max="10" step="1" placeholder="e.g. 6" value={form.session_rpe ?? ""} onChange={e => setNumber("session_rpe", e.target.value)} /></label>
