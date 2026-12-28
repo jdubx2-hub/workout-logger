@@ -57,7 +57,7 @@ def _activity_type(workout: dict[str, Any]) -> str:
     return " ".join(part.capitalize() for part in value.split()) or "Other"
 
 
-def normalize_health_auto_export(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], int, int]:
+def normalize_health_auto_export(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
     """Return normalized workouts and the number of invalid records skipped."""
     data = payload.get("data")
     workouts = data.get("workouts") if isinstance(data, dict) else None
