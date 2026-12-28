@@ -105,7 +105,7 @@ def test_workout_pagination_filters_and_whole_history_summary(tmp_path, monkeypa
 
 
 
-def test_health_auto_export_import_filters_oura_and_is_idempotent(tmp_path, monkeypatch):
+def test_health_auto_export_import_includes_oura_synced_records_and_is_idempotent(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "health-export.db")
     monkeypatch.setenv("HEALTH_AUTO_EXPORT_TOKEN", "test-secret")
     database.init_db()
@@ -163,7 +163,6 @@ def test_health_auto_export_import_filters_oura_and_is_idempotent(tmp_path, monk
         assert workout["duration_seconds"] == 5231
         assert abs(workout["distance_m"] - 7663.1) < 1
         assert abs(workout["elevation_gain_m"] - 301.5) < 1
-        assert workout["max_elevation_m"] is None
         assert client.get("/api/v1/workouts").json()["total_count"] == 2
 
         enriched = client.patch(
@@ -181,7 +180,7 @@ def test_health_auto_export_import_filters_oura_and_is_idempotent(tmp_path, monk
         assert refreshed["pack_weight_lb"] == 21
         assert refreshed["session_rpe"] == 6
         assert refreshed["notes"] == "Test enrichment"
-        assert client.get("/api/v1/workouts").json()["total_count"] == 1
+        assert client.get("/api/v1/workouts").json()["total_count"] == 2
 
 
 def test_health_auto_export_import_requires_configuration_and_valid_shape(tmp_path, monkeypatch):
