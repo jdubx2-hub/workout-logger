@@ -50,7 +50,7 @@ The inbox should be dense and scannable. A workout row should expose concise fie
 - Imports must be idempotent.
 - Re-imports must never overwrite user-entered enrichment.
 - Preserve the local workout date and relevant timezone context; do not silently reinterpret a local date as UTC.
-- Keep the domain model independent of Oura-specific payload shapes.
+- Keep the domain model independent of provider-specific payload shapes.
 
 ## Technology direction
 
