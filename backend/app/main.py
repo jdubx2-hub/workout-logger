@@ -2,6 +2,7 @@ from datetime import date
 import os
 import secrets
 from uuid import uuid4
+from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -148,7 +149,7 @@ async def import_apple_health_workouts(
     request: Request,
     payload: HealthAutoExportPayload,
     token: str | None = Header(default=None, alias="X-Health-Auto-Export-Token"),
-) -> dict[str, int | str]:
+) -> dict[str, Any]:
     """Import minimal Apple Health workout summaries from Health Auto Export."""
     expected_token = os.getenv("HEALTH_AUTO_EXPORT_TOKEN")
     if not expected_token:
