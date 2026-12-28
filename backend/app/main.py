@@ -3,12 +3,13 @@ import os
 import secrets
 from uuid import uuid4
 
-from fastapi import FastAPI, Header, HTTPException, Query, Response
+from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import database
 from .schemas import CheckinUpsert, HealthAutoExportPayload, WorkoutCreate, WorkoutResponse, WorkoutUpdate
 from .health_auto_export import normalize_health_auto_export
+from .raw_archive import archive_health_auto_export
 
 app = FastAPI(title="Workout Logger API", version="0.1.0")
 
@@ -144,9 +145,10 @@ def checkins(date_from: date | None = Query(default=None, alias="from"), date_to
 
 @app.post("/api/v1/import/apple-health/workouts")
 def import_apple_health_workouts(
+    request: Request,
     payload: HealthAutoExportPayload,
     token: str | None = Header(default=None, alias="X-Health-Auto-Export-Token"),
-) -> dict[str, int]:
+) -> dict[str, int | str]:
     """Import minimal Apple Health workout summaries from Health Auto Export."""
     expected_token = os.getenv("HEALTH_AUTO_EXPORT_TOKEN")
     if not expected_token:
@@ -156,6 +158,13 @@ def import_apple_health_workouts(
         )
     if not token or not secrets.compare_digest(token, expected_token):
         raise HTTPException(status_code=401, detail="Invalid or missing import token")
+
+    # Archive the complete original request before normalization. If normalization
+    # or database ingestion later fails, the original export is still retained.
+    try:
+        archive = archive_health_auto_export(request.body())
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Unable to archive Apple Health export") from exc
 
     try:
         items, skipped_invalid = normalize_health_auto_export(
@@ -170,4 +179,7 @@ def import_apple_health_workouts(
     return {
         **result,
         "skipped_invalid": skipped_invalid,
+        "archived": True,
+        "archive_id": archive["archive_id"],
+        "archive_compressed_bytes": archive["compressed_bytes"],
     }
