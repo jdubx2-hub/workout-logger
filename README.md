@@ -10,13 +10,11 @@ A lightweight, mobile-first personal training log. Workout Logger records what h
 - Daily check-in API and next-day physical-response API.
 - FastAPI + SQLite backend; React + TypeScript + Vite frontend.
 - Whole-history training summary, activity breakdown, date/activity filters, missing-enrichment filter, and compact paginated workout history.
-- Idempotent Oura workout import.
 - Token-protected Health Auto Export import for minimal Apple Health workout summaries.
 
 ## Import sources
 
-- **Apple Health / Health Auto Export:** hikes, swims, and other Apple Watch activities. The importer retains workout UUID, activity type, start time/local date, timezone, duration, distance, and elevation gain when available. Oura-originated records are skipped.
-- **Oura Analyzer:** daily walks, strength training, snowboarding, and other Oura-sourced activities.
+- **Apple Health / Health Auto Export:** hikes, swims, and other Apple Watch activities. The importer retains workout UUID, activity type, start time/local date, timezone, duration, distance, and elevation gain when available. Workouts originally recorded by Oura and synchronized into Apple Health are included.
 
 The Apple Health importer intentionally ignores route/GPX coordinates and ancillary health measurements. Maximum elevation is not required.
 
@@ -67,4 +65,4 @@ pytest
 
 ## Privacy
 
-This repository is for application code and documentation only. Never commit personal workout records, health data, Oura or Apple Health exports, credentials, OAuth tokens, or local database files. Review applicable provider terms before persisting data obtained through external services.
+This repository is for application code and documentation only. Never commit personal workout records, health data, Apple Health exports, credentials, OAuth tokens, or local database files. Review applicable provider terms before persisting data obtained through external services.
