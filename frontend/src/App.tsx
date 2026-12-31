@@ -91,7 +91,8 @@ function TrainingChart({ data, mode, metric, grain, showElevation, selectedTypes
     <div className="chart-legend">{mode === "all" ? activeTypes.map((type,i)=><span key={type}><i style={{background:colors[i%colors.length]}}/>{type}</span>) : <><span><i className="legend-foot"/>Foot activity {metric}</span>{showElevation && <span><i className="legend-elevation"/>Elevation gain (ft)</span>}</>}</div>
   </div>;
 }
-\nexport default function App() {
+
+export default function App() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [summary, setSummary] = useState<TrainingSummary | null>(null);
   const [totalCount, setTotalCount] = useState(0);
@@ -163,9 +164,6 @@ function TrainingChart({ data, mode, metric, grain, showElevation, selectedTypes
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
   const firstVisible = totalCount === 0 ? 0 : page * pageSize + 1;
   const lastVisible = Math.min((page + 1) * pageSize, totalCount);
-  const dateRange = summary?.first_date && summary?.last_date
-    ? `${prettyDate(summary.first_date)} – ${prettyDate(summary.last_date)}`
-    : "No history yet";
 
   function startCreate() {
     setForm(emptyForm());
@@ -230,7 +228,11 @@ function TrainingChart({ data, mode, metric, grain, showElevation, selectedTypes
     }
   }
 
-  const rangeStart = dateFrom || chartData?.first_date;\n  const rangeEnd = dateTo || chartData?.last_date;\n  const averageBuckets = rangeStart && rangeEnd ? (grain === "day" ? Math.max(1, Math.round((new Date(rangeEnd + "T12:00:00").getTime() - new Date(rangeStart + "T12:00:00").getTime()) / 86400000) + 1) : (() => { const monday = (value: string) => { const d = new Date(value + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; return Math.max(1, Math.round((monday(rangeEnd) - monday(rangeStart)) / 604800000) + 1); })()) : 1;\n\n  return (
+  const rangeStart = dateFrom || chartData?.first_date;
+  const rangeEnd = dateTo || chartData?.last_date;
+  const averageBuckets = rangeStart && rangeEnd ? (grain === "day" ? Math.max(1, Math.round((new Date(rangeEnd + "T12:00:00").getTime() - new Date(rangeStart + "T12:00:00").getTime()) / 86400000) + 1) : (() => { const monday = (value: string) => { const d = new Date(value + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; return Math.max(1, Math.round((monday(rangeEnd) - monday(rangeStart)) / 604800000) + 1); })()) : 1;
+
+  return (
     <main className="shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark"><Activity size={18} /></span><span>workout<span className="brand-light">logger</span></span></a>
