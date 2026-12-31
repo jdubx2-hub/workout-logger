@@ -114,6 +114,7 @@ export default function App() {
   const [chartMetric, setChartMetric] = useState<ChartMetric>("miles");
   const [grain, setGrain] = useState<"day" | "week">("week");
   const [showElevation, setShowElevation] = useState(true);
+  const [hasSavedChartTypes, setHasSavedChartTypes] = useState(() => localStorage.getItem("workout-chart-activities") !== null);
   const [selectedTypes, setSelectedTypes] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem("workout-chart-activities") || "[]"); } catch { return []; }
   });
@@ -154,12 +155,16 @@ export default function App() {
   useEffect(() => {
     if (!chartData) return;
     const available = summary?.activities.map(item => item.activity_type) ?? [...new Set(chartData.items.map(item => item.activity_type))];
-    if (localStorage.getItem("workout-chart-activities") === null && available.length) setSelectedTypes(available);
-    else setSelectedTypes(current => current.filter(type => available.includes(type)));
-  }, [chartData]);
+    if (!hasSavedChartTypes && available.length) {
+      setSelectedTypes(available);
+      setHasSavedChartTypes(true);
+    } else if (hasSavedChartTypes) {
+      setSelectedTypes(current => current.filter(type => available.includes(type)));
+    }
+  }, [chartData, summary?.activities, hasSavedChartTypes]);
   useEffect(() => {
-    localStorage.setItem("workout-chart-activities", JSON.stringify(selectedTypes));
-  }, [selectedTypes]);
+    if (hasSavedChartTypes) localStorage.setItem("workout-chart-activities", JSON.stringify(selectedTypes));
+  }, [selectedTypes, hasSavedChartTypes]);
 
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
   const firstVisible = totalCount === 0 ? 0 : page * pageSize + 1;
@@ -254,7 +259,7 @@ export default function App() {
           <div className="control-group"><span>VIEW</span><div className="segmented"><button className={chartMode==="foot"?"active":""} onClick={()=>setChartMode("foot")}>Foot activity</button><button className={chartMode==="all"?"active":""} onClick={()=>setChartMode("all")}>All activities</button></div></div>
           <div className="control-group"><span>GRAIN</span><div className="segmented"><button className={grain==="day"?"active":""} onClick={()=>setGrain("day")}>Daily</button><button className={grain==="week"?"active":""} onClick={()=>setGrain("week")}>Weekly</button></div></div>
           {chartMode==="foot" && <div className="control-group"><span>METRIC</span><select value={chartMetric} onChange={e=>setChartMetric(e.target.value as ChartMetric)}><option value="miles">Miles</option><option value="minutes">Minutes</option><option value="elevation">Elevation gain</option></select></div>}
-          {chartMode==="foot" && <label className="chart-check"><input type="checkbox" checked={showElevation} onChange={e=>setShowElevation(e.target.checked)}/> Overlay elevation</label>}
+          {chartMode==="foot" && chartMetric!=="elevation" && <label className="chart-check"><input type="checkbox" checked={showElevation} onChange={e=>setShowElevation(e.target.checked)}/> Overlay elevation</label>}
           <div className="range-controls"><label>From<input type="date" value={dateFrom} max={dateTo || undefined} onChange={e=>{setDateFrom(e.target.value);setPage(0);}}/></label><label>To<input type="date" value={dateTo} min={dateFrom || undefined} onChange={e=>{setDateTo(e.target.value);setPage(0);}}/></label><button onClick={()=>{setDateFrom("");setDateTo("");setPage(0);}}>All time</button></div>
         </div>
         {chartMode==="all" && <div className="activity-toggles"><span>INCLUDE ACTIVITIES</span>{(summary?.activities ?? []).map(item=>item.activity_type).map(type=><label key={type}><input type="checkbox" checked={selectedTypes.includes(type)} onChange={e=>setSelectedTypes(current=>e.target.checked?[...current,type]:current.filter(value=>value!==type))}/>{type}</label>)}</div>}
