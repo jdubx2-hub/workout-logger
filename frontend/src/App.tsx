@@ -197,10 +197,10 @@ export default function App() {
       )}
 
       {creating && (
-        <section className="editor-card">
+        <section className="editor-card create-editor-modal" role="dialog" aria-modal="true" aria-labelledby="create-workout-title">
           <div className="editor-heading">
-            <div><div className="eyebrow">NEW SESSION</div><h2>Log a workout</h2></div>
-            <button className="icon-button" onClick={() => { setEditing(null); setCreating(false); }} aria-label="Close"><X size={18} /></button>
+            <div><div className="eyebrow">NEW SESSION</div><h2 id="create-workout-title">Log a workout</h2></div>
+            <button type="button" className="icon-button" onClick={() => { setEditing(null); setCreating(false); }} aria-label="Close"><X size={18} /></button>
           </div>
           <form onSubmit={save}>
             <div className="form-grid">
