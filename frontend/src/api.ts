@@ -47,6 +47,22 @@ export type WorkoutInput = {
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000/api/v1";
 
+function formatApiError(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((item) => {
+      if (!item || typeof item !== "object") return String(item);
+      const error = item as { loc?: unknown[]; msg?: unknown };
+      const field = Array.isArray(error.loc)
+        ? error.loc.filter((part) => part !== "body").join(".")
+        : "";
+      const message = typeof error.msg === "string" ? error.msg : "Invalid value";
+      return field ? field + ": " + message : message;
+    }).join("; ");
+  }
+  return "The server rejected the request. Please check the entered values.";
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -54,7 +70,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!response.ok) {
     const detail = await response.json().catch(() => null);
-    throw new Error(detail?.detail ?? `Request failed (${response.status})`);
+    throw new Error(formatApiError(detail?.detail) || `Request failed (${response.status})`);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
