@@ -237,6 +237,23 @@ export default function App() {
   const rangeEnd = dateTo || chartData?.last_date;
   const averageBuckets = rangeStart && rangeEnd ? (grain === "day" ? Math.max(1, Math.round((new Date(rangeEnd + "T12:00:00").getTime() - new Date(rangeStart + "T12:00:00").getTime()) / 86400000) + 1) : (() => { const monday = (value: string) => { const d = new Date(value + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; return Math.max(1, Math.round((monday(rangeEnd) - monday(rangeStart)) / 604800000) + 1); })()) : 1;
 
+  const chartRows = chartData?.items ?? [];
+  const footRows = chartRows.filter(item => /hike|walk/i.test(item.activity_type));
+  const footMiles = footRows.reduce((sum, item) => sum + item.distance_m, 0) / 1609.344;
+  const footMinutes = footRows.reduce((sum, item) => sum + item.duration_seconds, 0) / 60;
+  const footElevation = footRows.reduce((sum, item) => sum + item.elevation_gain_m, 0) * 3.28084;
+  const selectedMinutes = chartRows.filter(item => selectedTypes.includes(item.activity_type)).reduce((sum, item) => sum + item.duration_seconds, 0) / 60;
+  const totalVolumeLabel = chartMode === "all"
+    ? formatDuration(selectedMinutes * 60)
+    : chartMetric === "miles" ? footMiles.toFixed(1) + " mi"
+    : chartMetric === "minutes" ? formatDuration(footMinutes * 60)
+    : Math.round(footElevation).toLocaleString() + " ft";
+  const averageVolumeLabel = !chartData ? "—"
+    : chartMode === "all" ? Math.round(selectedMinutes / averageBuckets) + " min"
+    : chartMetric === "miles" ? (footMiles / averageBuckets).toFixed(1) + " mi"
+    : chartMetric === "minutes" ? Math.round(footMinutes / averageBuckets) + " min"
+    : Math.round(footElevation / averageBuckets).toLocaleString() + " ft";
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -265,8 +282,8 @@ export default function App() {
         {chartMode==="all" && <div className="activity-toggles"><span>INCLUDE ACTIVITIES</span>{(summary?.activities ?? []).map(item=>item.activity_type).map(type=><label key={type}><input type="checkbox" checked={selectedTypes.includes(type)} onChange={e=>setSelectedTypes(current=>e.target.checked?[...current,type]:current.filter(value=>value!==type))}/>{type}</label>)}</div>}
         <TrainingChart data={chartData} mode={chartMode} metric={chartMetric} grain={grain} showElevation={showElevation} selectedTypes={selectedTypes}/>
         <div className="chart-stats">
-          <div><strong>{chartMode==="all" ? formatDuration((chartData?.items ?? []).filter(item=>selectedTypes.includes(item.activity_type)).reduce((sum,item)=>sum+item.duration_seconds,0)) : chartMetric==="miles" ? ((chartData?.items ?? []).filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.distance_m,0)/1609.344).toFixed(1)+" mi" : chartMetric==="minutes" ? formatDuration((chartData?.items ?? []).filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.duration_seconds,0)) : Math.round((chartData?.items ?? []).filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.elevation_gain_m,0)*3.28084).toLocaleString()+" ft"}</strong><span>Total {chartMode==="all"?"duration":chartMetric}</span></div>
-          <div><strong>{chartData?.items.length ? (chartMode==="all" ? (chartData.items.filter(item=>selectedTypes.includes(item.activity_type)).reduce((sum,item)=>sum+item.duration_seconds,0)/60/averageBuckets).toFixed(0)+" min" : chartMetric==="miles" ? ((chartData.items.filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.distance_m,0)/1609.344/averageBuckets).toFixed(1)+" mi" : chartMetric==="minutes" ? Math.round(chartData.items.filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.duration_seconds,0)/60/averageBuckets)+" min" : Math.round(chartData.items.filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.elevation_gain_m,0)*3.28084/averageBuckets)+" ft") : "—"}</strong><span>Average per {grain==="day"?"day":"week"}</span></div>
+          <div><strong>{totalVolumeLabel}</strong><span>Total {chartMode==="all"?"duration":chartMetric}</span></div>
+          <div><strong>{averageVolumeLabel}</strong><span>Average per {grain==="day"?"day":"week"}</span></div>
           <div><strong>{chartData?.items.reduce((sum,item)=>sum+item.workout_count,0) ?? 0}</strong><span>Workouts in range</span></div>
           <div><strong>{chartData?.first_date ? prettyDate(chartData.first_date)+" – "+prettyDate(chartData.last_date!) : "—"}</strong><span>Data coverage</span></div>
         </div>
