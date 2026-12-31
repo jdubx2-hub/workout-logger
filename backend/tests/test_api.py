@@ -215,3 +215,30 @@ def test_health_auto_export_import_requires_configuration_and_valid_shape(tmp_pa
             headers={"X-Health-Auto-Export-Token": "test-secret"},
         )
         assert invalid.status_code == 422
+
+
+def test_chart_data_daily_weekly_and_date_filters(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "chart.db")
+    database.init_db()
+    with TestClient(app) as client:
+        records = [
+            {"activity_type": "Hike", "local_date": "2026-12-07", "distance_m": 1609.344, "elevation_gain_m": 100, "duration_seconds": 3600},
+            {"activity_type": "Walking", "local_date": "2026-12-08", "distance_m": 804.672, "elevation_gain_m": 20, "duration_seconds": 1800},
+            {"activity_type": "Cycling", "local_date": "2026-12-13", "distance_m": 10000, "duration_seconds": 2400},
+        ]
+        for record in records:
+            assert client.post("/api/v1/workouts", json=record).status_code == 201
+
+        daily = client.get("/api/v1/chart-data?grain=day").json()
+        assert len(daily["items"]) == 3
+        assert daily["items"][0]["bucket"] == "2026-12-07"
+
+        weekly = client.get("/api/v1/chart-data?grain=week").json()
+        buckets = {item["bucket"] for item in weekly["items"]}
+        assert buckets == {"2026-12-07"}
+
+        filtered = client.get("/api/v1/chart-data?grain=day&from=2026-12-08&to=2026-12-08").json()
+        assert len(filtered["items"]) == 1
+        assert filtered["items"][0]["activity_type"] == "Walking"
+        assert filtered["first_date"] == "2026-12-08"
+        assert client.get("/api/v1/chart-data?grain=month").status_code == 422

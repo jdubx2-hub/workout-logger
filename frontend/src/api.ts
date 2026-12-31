@@ -34,6 +34,12 @@ export type TrainingSummary = {
   sources: Record<string, number>;
 };
 
+export type ChartData = {
+  first_date: string | null;
+  last_date: string | null;
+  items: { bucket: string; activity_type: string; distance_m: number; elevation_gain_m: number; duration_seconds: number; workout_count: number }[];
+};
+
 export type WorkoutInput = {
   activity_type: string;
   local_date: string;
@@ -86,6 +92,12 @@ export const api = {
     return request<{ items: Workout[]; count: number; total_count: number; limit: number; offset: number }>(`/workouts?${query.toString()}`);
   },
   trainingSummary: () => request<TrainingSummary>("/training-summary"),
+  chartData: (params: { grain: "day" | "week"; from?: string; to?: string }) => {
+    const query = new URLSearchParams({ grain: params.grain });
+    if (params.from) query.set("from", params.from);
+    if (params.to) query.set("to", params.to);
+    return request<ChartData>(`/chart-data?${query.toString()}`);
+  },
   createWorkout: (input: WorkoutInput) =>
     request<Workout>("/workouts", { method: "POST", body: JSON.stringify(input) }),
   updateWorkout: (id: string, input: Partial<WorkoutInput>) =>

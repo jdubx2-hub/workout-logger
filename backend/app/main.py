@@ -64,6 +64,21 @@ def workouts(
     }
 
 
+@app.get("/api/v1/chart-data")
+def chart_data(
+    grain: str = Query(default="week", pattern="^(day|week)$"),
+    date_from: date | None = Query(default=None, alias="from"),
+    date_to: date | None = Query(default=None, alias="to"),
+) -> dict:
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(status_code=422, detail="Start date must be on or before end date")
+    return database.chart_data(
+        date_from=date_from.isoformat() if date_from else None,
+        date_to=date_to.isoformat() if date_to else None,
+        grain=grain,
+    )
+
+
 @app.get("/api/v1/training-summary")
 def training_summary() -> dict:
     """Return whole-history metrics, independent of workout list pagination/filters."""
