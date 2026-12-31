@@ -50,7 +50,7 @@ function TrainingChart({ data, mode, metric, grain, showElevation, selectedTypes
   const types = [...new Set(rows.map(row => row.activity_type))].sort();
   const foot = (type: string) => /hike|walk/i.test(type);
   const activeTypes = types.filter(type => selectedTypes.includes(type));
-  const values = buckets.map(bucket => {
+  const values: Record<string, number>[] = buckets.map(bucket => {
     const matching = rows.filter(row => row.bucket === bucket);
     if (mode === "all") return Object.fromEntries(activeTypes.map(type => [type, matching.filter(row => row.activity_type === type).reduce((sum, row) => sum + (row.duration_seconds || 0) / 60, 0)]));
     return {
@@ -230,7 +230,7 @@ function TrainingChart({ data, mode, metric, grain, showElevation, selectedTypes
     }
   }
 
-  const rangeStart = dateFrom || chartData?.first_date;\n  const rangeEnd = dateTo || chartData?.last_date;\n  const averageBuckets = rangeStart && rangeEnd ? (grain === "day" ? Math.max(1, Math.round((new Date(rangeEnd + "T12:00:00").getTime() - new Date(rangeStart + "T12:00:00").getTime()) / 86400000) + 1) : Math.max(1, Math.floor((new Date(rangeEnd + "T12:00:00").getTime() - new Date(rangeStart + "T12:00:00").getTime()) / 604800000) + 1)) : 1;\n\n  return (
+  const rangeStart = dateFrom || chartData?.first_date;\n  const rangeEnd = dateTo || chartData?.last_date;\n  const averageBuckets = rangeStart && rangeEnd ? (grain === "day" ? Math.max(1, Math.round((new Date(rangeEnd + "T12:00:00").getTime() - new Date(rangeStart + "T12:00:00").getTime()) / 86400000) + 1) : (() => { const monday = (value: string) => { const d = new Date(value + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; return Math.max(1, Math.round((monday(rangeEnd) - monday(rangeStart)) / 604800000) + 1); })()) : 1;\n\n  return (
     <main className="shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark"><Activity size={18} /></span><span>workout<span className="brand-light">logger</span></span></a>
