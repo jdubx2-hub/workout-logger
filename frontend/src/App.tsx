@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Activity, Bike, CalendarDays, Footprints, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
-import { api, type Workout, type WorkoutInput, type TrainingSummary } from "./api";
+import { api, type Workout, type WorkoutInput, type TrainingSummary, type ChartData } from "./api";
 
 const today = new Date().toLocaleDateString("en-CA");
 
@@ -37,7 +37,61 @@ const emptyForm = (): WorkoutInput => ({
   notes: "",
 });
 
-export default function App() {
+
+type ChartMode = "foot" | "all";
+type ChartMetric = "miles" | "minutes" | "elevation";
+
+function TrainingChart({ data, mode, metric, grain, showElevation, selectedTypes }: {
+  data: ChartData | null; mode: ChartMode; metric: ChartMetric; grain: "day" | "week";
+  showElevation: boolean; selectedTypes: string[];
+}) {
+  const rows = data?.items ?? [];
+  const buckets = [...new Set(rows.map(row => row.bucket))].sort();
+  const types = [...new Set(rows.map(row => row.activity_type))].sort();
+  const foot = (type: string) => /hike|walk/i.test(type);
+  const activeTypes = types.filter(type => selectedTypes.includes(type));
+  const values = buckets.map(bucket => {
+    const matching = rows.filter(row => row.bucket === bucket);
+    if (mode === "all") return Object.fromEntries(activeTypes.map(type => [type, matching.filter(row => row.activity_type === type).reduce((sum, row) => sum + (row.duration_seconds || 0) / 60, 0)]));
+    return {
+      primary: matching.filter(row => foot(row.activity_type)).reduce((sum, row) => sum + (metric === "miles" ? row.distance_m / 1609.344 : metric === "minutes" ? row.duration_seconds / 60 : row.elevation_gain_m * 3.28084), 0),
+      elevation: matching.filter(row => foot(row.activity_type)).reduce((sum, row) => sum + row.elevation_gain_m * 3.28084, 0),
+    };
+  });
+  const width = 900, height = 270, left = 48, right = 22, top = 16, bottom = 35;
+  const plotW = width - left - right, plotH = height - top - bottom;
+  const max = Math.max(1, ...values.map(v => mode === "all" ? activeTypes.reduce((sum, type) => sum + (v[type] as number || 0), 0) : v.primary as number));
+  const x = (i: number) => left + (buckets.length <= 1 ? plotW / 2 : i * plotW / (buckets.length - 1));
+  const y = (v: number, scale = max) => top + plotH - v / Math.max(1, scale) * plotH;
+  const areaPath = (points: number[]) => points.length ? `M ${x(0)} ${y(0)} L ${points.map((v,i)=>`${x(i)} ${y(v)}`).join(" L ")} L ${x(points.length-1)} ${y(0)} Z` : "";
+  const colors = ["#52785b","#8ba58a","#c18b61","#7898a9","#a78bb7","#c1a64f","#87908a","#bd7770"];
+  const dateLabel = (value: string) => new Date(value + "T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric",year:grain==="week"?"2-digit":undefined});
+  const primary = values.map(v => v.primary as number || 0);
+  const elevation = values.map(v => v.elevation as number || 0);
+  const elevationMax = Math.max(1,...elevation);
+  let cumulative = buckets.map(() => 0);
+  const stacked = activeTypes.map((type,index) => {
+    const lower = [...cumulative];
+    const upper = buckets.map((bucket,i) => lower[i] + (values[i][type] as number || 0));
+    cumulative = upper;
+    const topPoints = upper.map((v,i)=>`${x(i)} ${y(v,max)}`);
+    const bottomPoints = lower.map((v,i)=>`${x(i)} ${y(v,max)}`).reverse();
+    return {type,color:colors[index%colors.length],path: buckets.length ? `M ${topPoints.join(" L ")} L ${bottomPoints.join(" L ")} Z` : ""};
+  });
+  if (!buckets.length) return <div className="chart-empty">No workouts in this date range yet.</div>;
+  return <div className="chart-wrap">
+    <svg className="training-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={mode === "all" ? "Stacked workout duration by date" : `Foot activity ${metric} by date`}>
+      {[0,0.25,0.5,0.75,1].map(t=><g key={t}><line x1={left} x2={width-right} y1={top+plotH*(1-t)} y2={top+plotH*(1-t)} stroke="#e9ece5" strokeDasharray="3 5"/><text x={left-9} y={top+plotH*(1-t)+4} textAnchor="end" fill="#92998e" fontSize="10">{Math.round(max*t).toLocaleString()}</text></g>)}
+      {mode === "all" ? stacked.map(s=><path key={s.type} d={s.path} fill={s.color} fillOpacity=".82" stroke={s.color} strokeWidth="1"/>) : <>
+        <path d={areaPath(primary)} fill="#52785b" fillOpacity=".2" stroke="#52785b" strokeWidth="2.5"/>
+        {showElevation && <polyline points={elevation.map((v,i)=>`${x(i)},${top+plotH-v/elevationMax*plotH}`).join(" ")} fill="none" stroke="#c18b61" strokeWidth="2.2" strokeDasharray="5 3"/>}
+      </>}
+      {[0,Math.floor((buckets.length-1)/2),buckets.length-1].filter((v,i,a)=>a.indexOf(v)===i).map(i=><text key={i} x={x(i)} y={height-9} textAnchor={i===0?"start":i===buckets.length-1?"end":"middle"} fill="#858d82" fontSize="10">{dateLabel(buckets[i])}</text>)}
+    </svg>
+    <div className="chart-legend">{mode === "all" ? activeTypes.map((type,i)=><span key={type}><i style={{background:colors[i%colors.length]}}/>{type}</span>) : <><span><i className="legend-foot"/>Foot activity {metric}</span>{showElevation && <span><i className="legend-elevation"/>Elevation gain (ft)</span>}</>}</div>
+  </div>;
+}
+\nexport default function App() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [summary, setSummary] = useState<TrainingSummary | null>(null);
   const [totalCount, setTotalCount] = useState(0);
@@ -54,6 +108,14 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [form, setForm] = useState<WorkoutInput>(emptyForm());
+  const [chartData, setChartData] = useState<ChartData | null>(null);
+  const [chartMode, setChartMode] = useState<ChartMode>("foot");
+  const [chartMetric, setChartMetric] = useState<ChartMetric>("miles");
+  const [grain, setGrain] = useState<"day" | "week">("week");
+  const [showElevation, setShowElevation] = useState(true);
+  const [selectedTypes, setSelectedTypes] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("workout-chart-activities") || "[]"); } catch { return []; }
+  });
 
   async function refresh() {
     setLoading(true);
@@ -81,6 +143,22 @@ export default function App() {
   }
 
   useEffect(() => { void refresh(); }, [page, dateFrom, dateTo, activityType, needsEnrichment]);
+  useEffect(() => {
+    let cancelled = false;
+    api.chartData({ grain, from: dateFrom || undefined, to: dateTo || undefined })
+      .then(result => { if (!cancelled) setChartData(result); })
+      .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : "Unable to load chart data"); });
+    return () => { cancelled = true; };
+  }, [grain, dateFrom, dateTo, summary?.total_workouts]);
+  useEffect(() => {
+    if (!chartData) return;
+    const available = summary?.activities.map(item => item.activity_type) ?? [...new Set(chartData.items.map(item => item.activity_type))];
+    if (localStorage.getItem("workout-chart-activities") === null && available.length) setSelectedTypes(available);
+    else setSelectedTypes(current => current.filter(type => available.includes(type)));
+  }, [chartData]);
+  useEffect(() => {
+    localStorage.setItem("workout-chart-activities", JSON.stringify(selectedTypes));
+  }, [selectedTypes]);
 
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
   const firstVisible = totalCount === 0 ? 0 : page * pageSize + 1;
@@ -152,7 +230,7 @@ export default function App() {
     }
   }
 
-  return (
+  const rangeStart = dateFrom || chartData?.first_date;\n  const rangeEnd = dateTo || chartData?.last_date;\n  const averageBuckets = rangeStart && rangeEnd ? (grain === "day" ? Math.max(1, Math.round((new Date(rangeEnd + "T12:00:00").getTime() - new Date(rangeStart + "T12:00:00").getTime()) / 86400000) + 1) : Math.max(1, Math.floor((new Date(rangeEnd + "T12:00:00").getTime() - new Date(rangeStart + "T12:00:00").getTime()) / 604800000) + 1)) : 1;\n\n  return (
     <main className="shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark"><Activity size={18} /></span><span>workout<span className="brand-light">logger</span></span></a>
@@ -168,33 +246,24 @@ export default function App() {
         <button className="primary-button" onClick={startCreate}><Plus size={17} /> Log workout</button>
       </section>
 
-      <section className="summary-strip" aria-label="Whole workout history summary">
-        <div className="summary-item"><span className="summary-value">{summary?.total_workouts ?? "—"}</span><span className="summary-label">Total workouts</span></div>
-        <div className="summary-divider" />
-        <div className="summary-item"><span className="summary-value summary-date">{dateRange}</span><span className="summary-label">Full date range</span></div>
-        <div className="summary-divider" />
-        <div className="summary-item"><span className="summary-value">{summary ? (summary.distance_m / 1609.344).toFixed(1) : "—"} <small>mi</small></span><span className="summary-label">Total distance</span></div>
-        <div className="summary-divider" />
-        <div className="summary-item"><span className="summary-value">{summary ? Math.round(summary.elevation_gain_m * 3.28084).toLocaleString() : "—"} <small>ft</small></span><span className="summary-label">Elevation gain logged</span></div>
+      <section className="dashboard-card">
+        <div className="chart-heading"><div><div className="eyebrow">YOUR TRAINING, OVER TIME</div><h2>Volume by date</h2><p>See how your effort adds up across activities.</p></div><button className="chart-reset" onClick={() => { setChartMode("foot"); setChartMetric("miles"); setGrain("week"); setShowElevation(true); setSelectedTypes(summary?.activities.map(item=>item.activity_type) ?? []); }}> <RefreshCw size={14}/> Reset chart</button></div>
+        <div className="chart-controls">
+          <div className="control-group"><span>VIEW</span><div className="segmented"><button className={chartMode==="foot"?"active":""} onClick={()=>setChartMode("foot")}>Foot activity</button><button className={chartMode==="all"?"active":""} onClick={()=>setChartMode("all")}>All activities</button></div></div>
+          <div className="control-group"><span>GRAIN</span><div className="segmented"><button className={grain==="day"?"active":""} onClick={()=>setGrain("day")}>Daily</button><button className={grain==="week"?"active":""} onClick={()=>setGrain("week")}>Weekly</button></div></div>
+          {chartMode==="foot" && <div className="control-group"><span>METRIC</span><select value={chartMetric} onChange={e=>setChartMetric(e.target.value as ChartMetric)}><option value="miles">Miles</option><option value="minutes">Minutes</option><option value="elevation">Elevation gain</option></select></div>}
+          {chartMode==="foot" && <label className="chart-check"><input type="checkbox" checked={showElevation} onChange={e=>setShowElevation(e.target.checked)}/> Overlay elevation</label>}
+          <div className="range-controls"><label>From<input type="date" value={dateFrom} max={dateTo || undefined} onChange={e=>{setDateFrom(e.target.value);setPage(0);}}/></label><label>To<input type="date" value={dateTo} min={dateFrom || undefined} onChange={e=>{setDateTo(e.target.value);setPage(0);}}/></label><button onClick={()=>{setDateFrom("");setDateTo("");setPage(0);}}>All time</button></div>
+        </div>
+        {chartMode==="all" && <div className="activity-toggles"><span>INCLUDE ACTIVITIES</span>{(summary?.activities ?? []).map(item=>item.activity_type).map(type=><label key={type}><input type="checkbox" checked={selectedTypes.includes(type)} onChange={e=>setSelectedTypes(current=>e.target.checked?[...current,type]:current.filter(value=>value!==type))}/>{type}</label>)}</div>}
+        <TrainingChart data={chartData} mode={chartMode} metric={chartMetric} grain={grain} showElevation={showElevation} selectedTypes={selectedTypes}/>
+        <div className="chart-stats">
+          <div><strong>{chartMode==="all" ? formatDuration((chartData?.items ?? []).filter(item=>selectedTypes.includes(item.activity_type)).reduce((sum,item)=>sum+item.duration_seconds,0)) : chartMetric==="miles" ? ((chartData?.items ?? []).filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.distance_m,0)/1609.344).toFixed(1)+" mi" : chartMetric==="minutes" ? formatDuration((chartData?.items ?? []).filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.duration_seconds,0)) : Math.round((chartData?.items ?? []).filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.elevation_gain_m,0)*3.28084).toLocaleString()+" ft"}</strong><span>Total {chartMode==="all"?"duration":chartMetric}</span></div>
+          <div><strong>{chartData?.items.length ? (chartMode==="all" ? (chartData.items.filter(item=>selectedTypes.includes(item.activity_type)).reduce((sum,item)=>sum+item.duration_seconds,0)/60/averageBuckets).toFixed(0)+" min" : chartMetric==="miles" ? ((chartData.items.filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.distance_m,0)/1609.344/averageBuckets).toFixed(1)+" mi" : chartMetric==="minutes" ? Math.round(chartData.items.filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.duration_seconds,0)/60/averageBuckets)+" min" : Math.round(chartData.items.filter(item=>/hike|walk/i.test(item.activity_type)).reduce((sum,item)=>sum+item.elevation_gain_m,0)*3.28084/averageBuckets)+" ft") : "—"}</strong><span>Average per {grain==="day"?"day":"week"}</span></div>
+          <div><strong>{chartData?.items.reduce((sum,item)=>sum+item.workout_count,0) ?? 0}</strong><span>Workouts in range</span></div>
+          <div><strong>{chartData?.first_date ? prettyDate(chartData.first_date)+" – "+prettyDate(chartData.last_date!) : "—"}</strong><span>Data coverage</span></div>
+        </div>
       </section>
-      {summary && (
-        <section className="history-insights">
-          <div className="insight-panel">
-            <div className="insight-title">ACTIVITY MIX <span>{summary.activities.length} types</span></div>
-            <div className="activity-breakdown">
-              {summary.activities.map(item => (
-                <button key={item.activity_type} className={activityType === item.activity_type ? "activity-chip selected" : "activity-chip"} onClick={() => { setActivityType(current => current === item.activity_type ? "" : item.activity_type); setPage(0); }}>
-                  <strong>{item.count}</strong> {item.activity_type}
-                </button>
-              ))}
-            </div>
-          </div>
-          <button className={needsEnrichment ? "attention-panel selected" : "attention-panel"} onClick={() => { setNeedsEnrichment(value => !value); setPage(0); }}>
-            <span><strong>{summary.hike_walk.needs_enrichment}</strong><small> of {summary.hike_walk.total} hikes & walks need details</small></span>
-            <span className="attention-action">{needsEnrichment ? "Clear filter" : "Review"}</span>
-          </button>
-        </section>
-      )}
 
       {creating && (
         <section className="editor-card create-editor-modal" role="dialog" aria-modal="true" aria-labelledby="create-workout-title">

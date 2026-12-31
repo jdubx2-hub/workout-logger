@@ -319,3 +319,39 @@ def import_health_auto_export_workouts(items: list[dict[str, Any]]) -> dict[str,
                 )
                 created += 1
     return {"created": created, "updated": updated, "processed": created + updated}
+
+
+def chart_data(date_from: str | None = None, date_to: str | None = None, grain: str = "week") -> dict[str, Any]:
+    """Return date-bucketed workout totals by activity type for the training chart."""
+    bucket = "local_date" if grain == "day" else (
+        "date(local_date, '-' || ((CAST(strftime('%w', local_date) AS INTEGER) + 6) % 7) || ' days')"
+    )
+    clauses: list[str] = []
+    params: list[Any] = []
+    if date_from:
+        clauses.append("local_date >= ?")
+        params.append(date_from)
+    if date_to:
+        clauses.append("local_date <= ?")
+        params.append(date_to)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with connection() as conn:
+        bounds = conn.execute(
+            f"SELECT MIN(local_date) AS first_date, MAX(local_date) AS last_date FROM workouts {where}", params
+        ).fetchone()
+        rows = conn.execute(
+            f"""SELECT {bucket} AS bucket, activity_type,
+                       COALESCE(SUM(distance_m), 0) AS distance_m,
+                       COALESCE(SUM(elevation_gain_m), 0) AS elevation_gain_m,
+                       COALESCE(SUM(duration_seconds), 0) AS duration_seconds,
+                       COUNT(*) AS workout_count
+                FROM workouts {where}
+                GROUP BY bucket, activity_type
+                ORDER BY bucket, activity_type COLLATE NOCASE""",
+            params,
+        ).fetchall()
+    return {
+        "first_date": bounds["first_date"],
+        "last_date": bounds["last_date"],
+        "items": [dict(row) for row in rows],
+    }
